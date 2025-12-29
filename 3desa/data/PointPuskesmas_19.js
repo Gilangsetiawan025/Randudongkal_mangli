@@ -1,0 +1,1 @@
+var json_PointPuskesmas_19 = {"type":"FeatureCollection","name":"PointPuskesmas_19","crs":{"type":"name","properties":{"name":"urn:ogc:def:crs:OGC:1.3:CRS84"}},"features":[{"type":"Feature","properties":{"id":"12","Nama":"Puskesmas Kalimas"},"geometry":{"type":"Point","coordinates":[109.316891676387883,-7.064689076593258]}}]}

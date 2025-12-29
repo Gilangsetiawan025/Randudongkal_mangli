@@ -1,0 +1,3414 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8">
+        <meta http-equiv="X-UA-Compatible" content="IE=edge">
+        <meta name="viewport" content="initial-scale=1,user-scalable=no,maximum-scale=1,width=device-width">
+        <meta name="mobile-web-app-capable" content="yes">
+        <meta name="apple-mobile-web-app-capable" content="yes">
+        <link rel="stylesheet" href="css/leaflet.css">
+        <link rel="stylesheet" href="css/L.Control.Layers.Tree.css">
+        <link rel="stylesheet" href="css/L.Control.Locate.min.css">
+        <link rel="stylesheet" href="css/qgis2web.css">
+        <link rel="stylesheet" href="css/fontawesome-all.min.css">
+        <link rel="stylesheet" href="css/leaflet-search.css">
+        <link rel="stylesheet" href="css/leaflet.photon.css">
+        <link rel="stylesheet" href="css/leaflet-measure.css">
+        <style>
+        html, body, #map {
+            width: 100%;
+            height: 100%;
+            padding: 0;
+            margin: 0;
+        }
+        </style>
+        <title></title>
+    </head>
+    <body>
+        <div id="map">
+        </div>
+        <script src="js/qgis2web_expressions.js"></script>
+        <script src="js/leaflet.js"></script>
+        <script src="js/L.Control.Layers.Tree.min.js"></script>
+        <script src="js/L.Control.Locate.min.js"></script>
+        <script src="js/leaflet.rotatedMarker.js"></script>
+        <script src="js/leaflet.pattern.js"></script>
+        <script src="js/leaflet-hash.js"></script>
+        <script src="js/Autolinker.min.js"></script>
+        <script src="js/rbush.min.js"></script>
+        <script src="js/labelgun.min.js"></script>
+        <script src="js/labels.js"></script>
+        <script src="js/leaflet.photon.js"></script>
+        <script src="js/leaflet-measure.js"></script>
+        <script src="js/leaflet-search.js"></script>
+        <script src="data/PoligonBatasDesa_1.js"></script>
+        <script src="data/PoligonSawah_2.js"></script>
+        <script src="data/PoligonMakam_3.js"></script>
+        <script src="data/PoligonBangunan_4.js"></script>
+        <script src="data/PoligonHutan_5.js"></script>
+        <script src="data/PoligonLapangan_6.js"></script>
+        <script src="data/RWKalimas_7.js"></script>
+        <script src="data/RTKalimas_8.js"></script>
+        <script src="data/RWMangli_9.js"></script>
+        <script src="data/RTMangli_10.js"></script>
+        <script src="data/RWKalitorong_11.js"></script>
+        <script src="data/RTKalitorong_12.js"></script>
+        <script src="data/LineGang_13.js"></script>
+        <script src="data/LineDesa_14.js"></script>
+        <script src="data/LineKecamatan_15.js"></script>
+        <script src="data/Sungai_16.js"></script>
+        <script src="data/Point_17.js"></script>
+        <script src="data/PointBalaidesa_18.js"></script>
+        <script src="data/PointPuskesmas_19.js"></script>
+        <script>
+        var highlightLayer;
+        function highlightFeature(e) {
+            highlightLayer = e.target;
+
+            if (e.target.feature.geometry.type === 'LineString' || e.target.feature.geometry.type === 'MultiLineString') {
+              highlightLayer.setStyle({
+                color: 'rgba(255, 255, 0, 1.00)',
+              });
+            } else {
+              highlightLayer.setStyle({
+                fillColor: 'rgba(255, 255, 0, 1.00)',
+                fillOpacity: 1
+              });
+            }
+        }
+        var map = L.map('map', {
+            zoomControl:false, maxZoom:28, minZoom:1
+        }).fitBounds([[-7.082181917088457,109.29995100486506],[-7.063212880065697,109.33986091228094]]);
+        var hash = new L.Hash(map);
+        map.attributionControl.setPrefix('<a href="https://github.com/tomchadwin/qgis2web" target="_blank">qgis2web</a> &middot; <a href="https://leafletjs.com" title="A JS library for interactive maps">Leaflet</a> &middot; <a href="https://qgis.org">QGIS</a>');
+        var autolinker = new Autolinker({truncate: {length: 30, location: 'smart'}});
+        // remove popup's row if "visible-with-data"
+        function removeEmptyRowsFromPopupContent(content, feature) {
+         var tempDiv = document.createElement('div');
+         tempDiv.innerHTML = content;
+         var rows = tempDiv.querySelectorAll('tr');
+         for (var i = 0; i < rows.length; i++) {
+             var td = rows[i].querySelector('td.visible-with-data');
+             var key = td ? td.id : '';
+             if (td && td.classList.contains('visible-with-data') && feature.properties[key] == null) {
+                 rows[i].parentNode.removeChild(rows[i]);
+             }
+         }
+         return tempDiv.innerHTML;
+        }
+        // modify popup if contains media
+        function addClassToPopupIfMedia(content, popup) {
+            var tempDiv = document.createElement('div');
+            tempDiv.innerHTML = content;
+            var imgTd = tempDiv.querySelector('td img');
+            if (imgTd) {
+                var src = imgTd.getAttribute('src');
+                if (/\.(jpg|jpeg|png|gif|bmp|webp|avif)$/i.test(src)) {
+                    popup._contentNode.classList.add('media');
+                    setTimeout(function() {
+                        popup.update();
+                    }, 10);
+                } else if (/\.(mp3|wav|ogg|aac)$/i.test(src)) {
+                    var audio = document.createElement('audio');
+                    audio.controls = true;
+                    audio.src = src;
+                    imgTd.parentNode.replaceChild(audio, imgTd);
+                    popup._contentNode.classList.add('media');
+                    setTimeout(function() {
+                        popup.setContent(tempDiv.innerHTML);
+                        popup.update();
+                    }, 10);
+                } else if (/\.(mp4|webm|ogg|mov)$/i.test(src)) {
+                    var video = document.createElement('video');
+                    video.controls = true;
+                    video.src = src;
+                    video.style.width = "400px";
+                    video.style.height = "300px";
+                    video.style.maxHeight = "60vh";
+                    video.style.maxWidth = "60vw";
+                    imgTd.parentNode.replaceChild(video, imgTd);
+                    popup._contentNode.classList.add('media');
+                    // Aggiorna il popup quando il video carica i metadati
+                    video.addEventListener('loadedmetadata', function() {
+                        popup.update();
+                    });
+                    setTimeout(function() {
+                        popup.setContent(tempDiv.innerHTML);
+                        popup.update();
+                    }, 10);
+                } else {
+                    popup._contentNode.classList.remove('media');
+                }
+            } else {
+                popup._contentNode.classList.remove('media');
+            }
+        }
+        var zoomControl = L.control.zoom({
+            position: 'topleft'
+        }).addTo(map);
+        L.control.locate({locateOptions: {maxZoom: 19}}).addTo(map);
+        var measureControl = new L.Control.Measure({
+            position: 'topleft',
+            primaryLengthUnit: 'feet',
+            secondaryLengthUnit: 'miles',
+            primaryAreaUnit: 'sqfeet',
+            secondaryAreaUnit: 'sqmiles'
+        });
+        measureControl.addTo(map);
+        document.getElementsByClassName('leaflet-control-measure-toggle')[0].innerHTML = '';
+        document.getElementsByClassName('leaflet-control-measure-toggle')[0].className += ' fas fa-ruler';
+        var bounds_group = new L.featureGroup([]);
+        function setBounds() {
+        }
+        map.createPane('pane_GoogleSatellite_0');
+        map.getPane('pane_GoogleSatellite_0').style.zIndex = 400;
+        var layer_GoogleSatellite_0 = L.tileLayer('https://mt1.google.com/vt/lyrs=s&x={x}&y={y}&z={z}', {
+            pane: 'pane_GoogleSatellite_0',
+            opacity: 1.0,
+            attribution: '',
+            minZoom: 1,
+            maxZoom: 28,
+        });
+        layer_GoogleSatellite_0;
+        map.addLayer(layer_GoogleSatellite_0);
+        function pop_PoligonBatasDesa_1(feature, layer) {
+            layer.on({
+                mouseout: function(e) {
+                    for (var i in e.target._eventParents) {
+                        if (typeof e.target._eventParents[i].resetStyle === 'function') {
+                            e.target._eventParents[i].resetStyle(e.target);
+                        }
+                    }
+                },
+                mouseover: highlightFeature,
+            });
+            var popupContent = '<table>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['id'] !== null ? autolinker.link(String(feature.properties['id']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['Nama'] !== null ? autolinker.link(String(feature.properties['Nama']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['Kades'] !== null ? autolinker.link(String(feature.properties['Kades']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['Luas'] !== null ? autolinker.link(String(feature.properties['Luas']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['JmlPend'] !== null ? autolinker.link(String(feature.properties['JmlPend']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
+        }
+
+        function style_PoligonBatasDesa_1_0(feature) {
+            switch(String(feature.properties['Nama'])) {
+                case 'Desa Kalimas':
+                    return {
+                pane: 'pane_PoligonBatasDesa_1',
+                opacity: 1,
+                color: 'rgba(207,125,116,1.0)',
+                dashArray: '',
+                lineCap: 'square',
+                lineJoin: 'bevel',
+                weight: 4.0,
+                fillOpacity: 0,
+                interactive: true,
+            }
+                    break;
+                case 'Desa Kalitorong':
+                    return {
+                pane: 'pane_PoligonBatasDesa_1',
+                opacity: 1,
+                color: 'rgba(188,236,75,1.0)',
+                dashArray: '',
+                lineCap: 'square',
+                lineJoin: 'bevel',
+                weight: 4.0,
+                fillOpacity: 0,
+                interactive: true,
+            }
+                    break;
+                case 'Desa Lodaya':
+                    return {
+                pane: 'pane_PoligonBatasDesa_1',
+                opacity: 1,
+                color: 'rgba(236,82,39,1.0)',
+                dashArray: '',
+                lineCap: 'square',
+                lineJoin: 'bevel',
+                weight: 4.0,
+                fillOpacity: 0,
+                interactive: true,
+            }
+                    break;
+                case 'Desa Mangli':
+                    return {
+                pane: 'pane_PoligonBatasDesa_1',
+                opacity: 1,
+                color: 'rgba(200,92,210,1.0)',
+                dashArray: '',
+                lineCap: 'square',
+                lineJoin: 'bevel',
+                weight: 4.0,
+                fillOpacity: 0,
+                interactive: true,
+            }
+                    break;
+            }
+        }
+        map.createPane('pane_PoligonBatasDesa_1');
+        map.getPane('pane_PoligonBatasDesa_1').style.zIndex = 401;
+        map.getPane('pane_PoligonBatasDesa_1').style['mix-blend-mode'] = 'normal';
+        var layer_PoligonBatasDesa_1 = new L.geoJson(json_PoligonBatasDesa_1, {
+            attribution: '',
+            interactive: true,
+            dataVar: 'json_PoligonBatasDesa_1',
+            layerName: 'layer_PoligonBatasDesa_1',
+            pane: 'pane_PoligonBatasDesa_1',
+            onEachFeature: pop_PoligonBatasDesa_1,
+            style: style_PoligonBatasDesa_1_0,
+        });
+        bounds_group.addLayer(layer_PoligonBatasDesa_1);
+        map.addLayer(layer_PoligonBatasDesa_1);
+        function pop_PoligonSawah_2(feature, layer) {
+            layer.on({
+                mouseout: function(e) {
+                    for (var i in e.target._eventParents) {
+                        if (typeof e.target._eventParents[i].resetStyle === 'function') {
+                            e.target._eventParents[i].resetStyle(e.target);
+                        }
+                    }
+                },
+                mouseover: highlightFeature,
+            });
+            var popupContent = '<table>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['id'] !== null ? autolinker.link(String(feature.properties['id']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['Nama'] !== null ? autolinker.link(String(feature.properties['Nama']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
+        }
+
+        function style_PoligonSawah_2_0() {
+            return {
+                pane: 'pane_PoligonSawah_2',
+                stroke: false, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(102,229,59,0.7)',
+                interactive: true,
+            }
+        }
+        map.createPane('pane_PoligonSawah_2');
+        map.getPane('pane_PoligonSawah_2').style.zIndex = 402;
+        map.getPane('pane_PoligonSawah_2').style['mix-blend-mode'] = 'normal';
+        var layer_PoligonSawah_2 = new L.geoJson(json_PoligonSawah_2, {
+            attribution: '',
+            interactive: true,
+            dataVar: 'json_PoligonSawah_2',
+            layerName: 'layer_PoligonSawah_2',
+            pane: 'pane_PoligonSawah_2',
+            onEachFeature: pop_PoligonSawah_2,
+            style: style_PoligonSawah_2_0,
+        });
+        bounds_group.addLayer(layer_PoligonSawah_2);
+        map.addLayer(layer_PoligonSawah_2);
+        function pop_PoligonMakam_3(feature, layer) {
+            layer.on({
+                mouseout: function(e) {
+                    for (var i in e.target._eventParents) {
+                        if (typeof e.target._eventParents[i].resetStyle === 'function') {
+                            e.target._eventParents[i].resetStyle(e.target);
+                        }
+                    }
+                },
+                mouseover: highlightFeature,
+            });
+            var popupContent = '<table>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['id'] !== null ? autolinker.link(String(feature.properties['id']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['Nama'] !== null ? autolinker.link(String(feature.properties['Nama']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
+        }
+
+        function style_PoligonMakam_3_0() {
+            return {
+                pane: 'pane_PoligonMakam_3',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(162,113,0,1.0)',
+                interactive: true,
+            }
+        }
+        map.createPane('pane_PoligonMakam_3');
+        map.getPane('pane_PoligonMakam_3').style.zIndex = 403;
+        map.getPane('pane_PoligonMakam_3').style['mix-blend-mode'] = 'normal';
+        var layer_PoligonMakam_3 = new L.geoJson(json_PoligonMakam_3, {
+            attribution: '',
+            interactive: true,
+            dataVar: 'json_PoligonMakam_3',
+            layerName: 'layer_PoligonMakam_3',
+            pane: 'pane_PoligonMakam_3',
+            onEachFeature: pop_PoligonMakam_3,
+            style: style_PoligonMakam_3_0,
+        });
+        bounds_group.addLayer(layer_PoligonMakam_3);
+        map.addLayer(layer_PoligonMakam_3);
+        function pop_PoligonBangunan_4(feature, layer) {
+            layer.on({
+                mouseout: function(e) {
+                    for (var i in e.target._eventParents) {
+                        if (typeof e.target._eventParents[i].resetStyle === 'function') {
+                            e.target._eventParents[i].resetStyle(e.target);
+                        }
+                    }
+                },
+                mouseover: highlightFeature,
+            });
+            var popupContent = '<table>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['osm_id'] !== null ? autolinker.link(String(feature.properties['osm_id']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
+        }
+
+        function style_PoligonBangunan_4_0() {
+            return {
+                pane: 'pane_PoligonBangunan_4',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(245,245,245,1.0)',
+                interactive: true,
+            }
+        }
+        map.createPane('pane_PoligonBangunan_4');
+        map.getPane('pane_PoligonBangunan_4').style.zIndex = 404;
+        map.getPane('pane_PoligonBangunan_4').style['mix-blend-mode'] = 'normal';
+        var layer_PoligonBangunan_4 = new L.geoJson(json_PoligonBangunan_4, {
+            attribution: '',
+            interactive: true,
+            dataVar: 'json_PoligonBangunan_4',
+            layerName: 'layer_PoligonBangunan_4',
+            pane: 'pane_PoligonBangunan_4',
+            onEachFeature: pop_PoligonBangunan_4,
+            style: style_PoligonBangunan_4_0,
+        });
+        bounds_group.addLayer(layer_PoligonBangunan_4);
+        map.addLayer(layer_PoligonBangunan_4);
+        function pop_PoligonHutan_5(feature, layer) {
+            layer.on({
+                mouseout: function(e) {
+                    for (var i in e.target._eventParents) {
+                        if (typeof e.target._eventParents[i].resetStyle === 'function') {
+                            e.target._eventParents[i].resetStyle(e.target);
+                        }
+                    }
+                },
+                mouseover: highlightFeature,
+            });
+            var popupContent = '<table>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['id'] !== null ? autolinker.link(String(feature.properties['id']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['Nama'] !== null ? autolinker.link(String(feature.properties['Nama']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
+        }
+
+        function style_PoligonHutan_5_0() {
+            return {
+                pane: 'pane_PoligonHutan_5',
+                stroke: false, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(28,104,2,0.8)',
+                interactive: true,
+            }
+        }
+        map.createPane('pane_PoligonHutan_5');
+        map.getPane('pane_PoligonHutan_5').style.zIndex = 405;
+        map.getPane('pane_PoligonHutan_5').style['mix-blend-mode'] = 'normal';
+        var layer_PoligonHutan_5 = new L.geoJson(json_PoligonHutan_5, {
+            attribution: '',
+            interactive: true,
+            dataVar: 'json_PoligonHutan_5',
+            layerName: 'layer_PoligonHutan_5',
+            pane: 'pane_PoligonHutan_5',
+            onEachFeature: pop_PoligonHutan_5,
+            style: style_PoligonHutan_5_0,
+        });
+        bounds_group.addLayer(layer_PoligonHutan_5);
+        map.addLayer(layer_PoligonHutan_5);
+        function pop_PoligonLapangan_6(feature, layer) {
+            layer.on({
+                mouseout: function(e) {
+                    for (var i in e.target._eventParents) {
+                        if (typeof e.target._eventParents[i].resetStyle === 'function') {
+                            e.target._eventParents[i].resetStyle(e.target);
+                        }
+                    }
+                },
+                mouseover: highlightFeature,
+            });
+            var popupContent = '<table>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['id'] !== null ? autolinker.link(String(feature.properties['id']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['Nama'] !== null ? autolinker.link(String(feature.properties['Nama']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
+        }
+
+        function style_PoligonLapangan_6_0() {
+            return {
+                pane: 'pane_PoligonLapangan_6',
+                opacity: 1,
+                color: 'rgba(35,35,35,0.7)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(119,70,7,0.7)',
+                interactive: true,
+            }
+        }
+        map.createPane('pane_PoligonLapangan_6');
+        map.getPane('pane_PoligonLapangan_6').style.zIndex = 406;
+        map.getPane('pane_PoligonLapangan_6').style['mix-blend-mode'] = 'normal';
+        var layer_PoligonLapangan_6 = new L.geoJson(json_PoligonLapangan_6, {
+            attribution: '',
+            interactive: true,
+            dataVar: 'json_PoligonLapangan_6',
+            layerName: 'layer_PoligonLapangan_6',
+            pane: 'pane_PoligonLapangan_6',
+            onEachFeature: pop_PoligonLapangan_6,
+            style: style_PoligonLapangan_6_0,
+        });
+        bounds_group.addLayer(layer_PoligonLapangan_6);
+        map.addLayer(layer_PoligonLapangan_6);
+        function pop_RWKalimas_7(feature, layer) {
+            layer.on({
+                mouseout: function(e) {
+                    for (var i in e.target._eventParents) {
+                        if (typeof e.target._eventParents[i].resetStyle === 'function') {
+                            e.target._eventParents[i].resetStyle(e.target);
+                        }
+                    }
+                },
+                mouseover: highlightFeature,
+            });
+            var popupContent = '<table>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['id'] !== null ? autolinker.link(String(feature.properties['id']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['Nama'] !== null ? autolinker.link(String(feature.properties['Nama']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
+        }
+
+        function style_RWKalimas_7_0(feature) {
+            switch(String(feature.properties['Nama'])) {
+                case 'RW 1':
+                    return {
+                pane: 'pane_RWKalimas_7',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(81,23,205,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'RW 2':
+                    return {
+                pane: 'pane_RWKalimas_7',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(154,207,31,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'RW 3':
+                    return {
+                pane: 'pane_RWKalimas_7',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(203,70,94,1.0)',
+                interactive: true,
+            }
+                    break;
+            }
+        }
+        map.createPane('pane_RWKalimas_7');
+        map.getPane('pane_RWKalimas_7').style.zIndex = 407;
+        map.getPane('pane_RWKalimas_7').style['mix-blend-mode'] = 'normal';
+        var layer_RWKalimas_7 = new L.geoJson(json_RWKalimas_7, {
+            attribution: '',
+            interactive: true,
+            dataVar: 'json_RWKalimas_7',
+            layerName: 'layer_RWKalimas_7',
+            pane: 'pane_RWKalimas_7',
+            onEachFeature: pop_RWKalimas_7,
+            style: style_RWKalimas_7_0,
+        });
+        bounds_group.addLayer(layer_RWKalimas_7);
+        map.addLayer(layer_RWKalimas_7);
+        function pop_RTKalimas_8(feature, layer) {
+            layer.on({
+                mouseout: function(e) {
+                    for (var i in e.target._eventParents) {
+                        if (typeof e.target._eventParents[i].resetStyle === 'function') {
+                            e.target._eventParents[i].resetStyle(e.target);
+                        }
+                    }
+                },
+                mouseover: highlightFeature,
+            });
+            var popupContent = '<table>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['id'] !== null ? autolinker.link(String(feature.properties['id']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['Nama'] !== null ? autolinker.link(String(feature.properties['Nama']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
+        }
+
+        function style_RTKalimas_8_0(feature) {
+            switch(String(feature.properties['Nama'])) {
+                case 'RT 1 RW 1':
+                    return {
+                pane: 'pane_RTKalimas_8',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(113,76,235,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'RT 1 RW 2':
+                    return {
+                pane: 'pane_RTKalimas_8',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(126,199,235,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'RT 1 RW 3':
+                    return {
+                pane: 'pane_RTKalimas_8',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(211,239,118,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'RT 2 RW 1':
+                    return {
+                pane: 'pane_RTKalimas_8',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(126,230,234,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'RT 2 RW 2':
+                    return {
+                pane: 'pane_RTKalimas_8',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(90,228,109,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'RT 2 RW 3':
+                    return {
+                pane: 'pane_RTKalimas_8',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(226,48,149,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'RT 3 RW 1':
+                    return {
+                pane: 'pane_RTKalimas_8',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(237,96,91,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'RT 3 RW 2':
+                    return {
+                pane: 'pane_RTKalimas_8',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(103,139,201,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'RT 3 RW 3':
+                    return {
+                pane: 'pane_RTKalimas_8',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(200,192,86,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'RT 4 RW 1':
+                    return {
+                pane: 'pane_RTKalimas_8',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(216,126,80,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'RT 4 RW 2':
+                    return {
+                pane: 'pane_RTKalimas_8',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(61,230,134,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'RT 5 RW 1':
+                    return {
+                pane: 'pane_RTKalimas_8',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(95,103,208,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'RT 5 RW 2':
+                    return {
+                pane: 'pane_RTKalimas_8',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(90,123,241,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'RT 6 RW 1':
+                    return {
+                pane: 'pane_RTKalimas_8',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(188,138,232,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'RT 6 RW 2':
+                    return {
+                pane: 'pane_RTKalimas_8',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(145,230,8,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'RT 7 RW 1':
+                    return {
+                pane: 'pane_RTKalimas_8',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(219,82,203,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'RT 7 RW 2':
+                    return {
+                pane: 'pane_RTKalimas_8',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(228,90,30,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'RT 8 RW 1':
+                    return {
+                pane: 'pane_RTKalimas_8',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(0,151,232,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'RT 8 RW 2':
+                    return {
+                pane: 'pane_RTKalimas_8',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(180,159,0,1.0)',
+                interactive: true,
+            }
+                    break;
+            }
+        }
+        map.createPane('pane_RTKalimas_8');
+        map.getPane('pane_RTKalimas_8').style.zIndex = 408;
+        map.getPane('pane_RTKalimas_8').style['mix-blend-mode'] = 'normal';
+        var layer_RTKalimas_8 = new L.geoJson(json_RTKalimas_8, {
+            attribution: '',
+            interactive: true,
+            dataVar: 'json_RTKalimas_8',
+            layerName: 'layer_RTKalimas_8',
+            pane: 'pane_RTKalimas_8',
+            onEachFeature: pop_RTKalimas_8,
+            style: style_RTKalimas_8_0,
+        });
+        bounds_group.addLayer(layer_RTKalimas_8);
+        map.addLayer(layer_RTKalimas_8);
+        function pop_RWMangli_9(feature, layer) {
+            layer.on({
+                mouseout: function(e) {
+                    for (var i in e.target._eventParents) {
+                        if (typeof e.target._eventParents[i].resetStyle === 'function') {
+                            e.target._eventParents[i].resetStyle(e.target);
+                        }
+                    }
+                },
+                mouseover: highlightFeature,
+            });
+            var popupContent = '<table>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['id'] !== null ? autolinker.link(String(feature.properties['id']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['Nama'] !== null ? autolinker.link(String(feature.properties['Nama']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
+        }
+
+        function style_RWMangli_9_0(feature) {
+            switch(String(feature.properties['Nama'])) {
+                case 'RW 1':
+                    return {
+                pane: 'pane_RWMangli_9',
+                opacity: 1,
+                color: 'rgba(35,35,35,0.4)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(222,95,21,0.4)',
+                interactive: true,
+            }
+                    break;
+                case 'RW 2':
+                    return {
+                pane: 'pane_RWMangli_9',
+                opacity: 1,
+                color: 'rgba(35,35,35,0.4)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(17,239,243,0.4)',
+                interactive: true,
+            }
+                    break;
+            }
+        }
+        map.createPane('pane_RWMangli_9');
+        map.getPane('pane_RWMangli_9').style.zIndex = 409;
+        map.getPane('pane_RWMangli_9').style['mix-blend-mode'] = 'normal';
+        var layer_RWMangli_9 = new L.geoJson(json_RWMangli_9, {
+            attribution: '',
+            interactive: true,
+            dataVar: 'json_RWMangli_9',
+            layerName: 'layer_RWMangli_9',
+            pane: 'pane_RWMangli_9',
+            onEachFeature: pop_RWMangli_9,
+            style: style_RWMangli_9_0,
+        });
+        bounds_group.addLayer(layer_RWMangli_9);
+        map.addLayer(layer_RWMangli_9);
+        function pop_RTMangli_10(feature, layer) {
+            layer.on({
+                mouseout: function(e) {
+                    for (var i in e.target._eventParents) {
+                        if (typeof e.target._eventParents[i].resetStyle === 'function') {
+                            e.target._eventParents[i].resetStyle(e.target);
+                        }
+                    }
+                },
+                mouseover: highlightFeature,
+            });
+            var popupContent = '<table>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['id'] !== null ? autolinker.link(String(feature.properties['id']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['Nama'] !== null ? autolinker.link(String(feature.properties['Nama']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
+        }
+
+        function style_RTMangli_10_0(feature) {
+            switch(String(feature.properties['Nama'])) {
+                case 'RT 1 RW 1':
+                    return {
+                pane: 'pane_RTMangli_10',
+                opacity: 1,
+                color: 'rgba(35,35,35,0.6)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(216,125,224,0.6)',
+                interactive: true,
+            }
+                    break;
+                case 'RT 1 RW 2':
+                    return {
+                pane: 'pane_RTMangli_10',
+                opacity: 1,
+                color: 'rgba(35,35,35,0.6)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(213,46,180,0.6)',
+                interactive: true,
+            }
+                    break;
+                case 'RT 1 RW 3':
+                    return {
+                pane: 'pane_RTMangli_10',
+                opacity: 1,
+                color: 'rgba(35,35,35,0.6)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(190,204,84,0.6)',
+                interactive: true,
+            }
+                    break;
+                case 'RT 2 RW 1':
+                    return {
+                pane: 'pane_RTMangli_10',
+                opacity: 1,
+                color: 'rgba(35,35,35,0.6)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(152,62,201,0.6)',
+                interactive: true,
+            }
+                    break;
+                case 'RT 2 RW 2':
+                    return {
+                pane: 'pane_RTMangli_10',
+                opacity: 1,
+                color: 'rgba(35,35,35,0.6)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(213,54,51,0.6)',
+                interactive: true,
+            }
+                    break;
+                case 'RT 2 RW 3':
+                    return {
+                pane: 'pane_RTMangli_10',
+                opacity: 1,
+                color: 'rgba(35,35,35,0.6)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(109,211,213,0.6)',
+                interactive: true,
+            }
+                    break;
+                case 'RT 3 RW 1':
+                    return {
+                pane: 'pane_RTMangli_10',
+                opacity: 1,
+                color: 'rgba(35,35,35,0.6)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(40,203,119,0.6)',
+                interactive: true,
+            }
+                    break;
+                case 'RT 3 RW 2':
+                    return {
+                pane: 'pane_RTMangli_10',
+                opacity: 1,
+                color: 'rgba(35,35,35,0.6)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(139,181,235,0.6)',
+                interactive: true,
+            }
+                    break;
+                case 'RT 3 RW 3':
+                    return {
+                pane: 'pane_RTMangli_10',
+                opacity: 1,
+                color: 'rgba(35,35,35,0.6)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(201,160,110,0.6)',
+                interactive: true,
+            }
+                    break;
+                case 'RT 4 RW 1':
+                    return {
+                pane: 'pane_RTMangli_10',
+                opacity: 1,
+                color: 'rgba(35,35,35,0.6)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(107,225,130,0.6)',
+                interactive: true,
+            }
+                    break;
+                case 'RT 4 RW 2':
+                    return {
+                pane: 'pane_RTMangli_10',
+                opacity: 1,
+                color: 'rgba(35,35,35,0.6)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(127,142,220,0.6)',
+                interactive: true,
+            }
+                    break;
+                case 'RT 4 RW 3':
+                    return {
+                pane: 'pane_RTMangli_10',
+                opacity: 1,
+                color: 'rgba(35,35,35,0.6)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(96,27,207,0.6)',
+                interactive: true,
+            }
+                    break;
+                case 'RT 5 RW 1':
+                    return {
+                pane: 'pane_RTMangli_10',
+                opacity: 1,
+                color: 'rgba(35,35,35,0.6)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(219,48,94,0.6)',
+                interactive: true,
+            }
+                    break;
+                case 'RT 5 RW 2':
+                    return {
+                pane: 'pane_RTMangli_10',
+                opacity: 1,
+                color: 'rgba(35,35,35,0.6)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(140,219,100,0.6)',
+                interactive: true,
+            }
+                    break;
+                case 'RT 6 RW 1':
+                    return {
+                pane: 'pane_RTMangli_10',
+                opacity: 1,
+                color: 'rgba(35,35,35,0.6)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(226,97,166,0.6)',
+                interactive: true,
+            }
+                    break;
+                case 'RT 6 RW 2':
+                    return {
+                pane: 'pane_RTMangli_10',
+                opacity: 1,
+                color: 'rgba(35,35,35,0.6)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(235,166,138,0.6)',
+                interactive: true,
+            }
+                    break;
+                case 'RT 7 RW 1':
+                    return {
+                pane: 'pane_RTMangli_10',
+                opacity: 1,
+                color: 'rgba(35,35,35,0.6)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(38,231,183,0.6)',
+                interactive: true,
+            }
+                    break;
+                case 'RT 7 RW 2':
+                    return {
+                pane: 'pane_RTMangli_10',
+                opacity: 1,
+                color: 'rgba(35,35,35,0.6)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(197,237,132,0.6)',
+                interactive: true,
+            }
+                    break;
+                case 'RT 8 RW 1':
+                    return {
+                pane: 'pane_RTMangli_10',
+                opacity: 1,
+                color: 'rgba(35,35,35,0.6)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(39,206,27,0.6)',
+                interactive: true,
+            }
+                    break;
+                case 'RT 8 RW 2':
+                    return {
+                pane: 'pane_RTMangli_10',
+                opacity: 1,
+                color: 'rgba(35,35,35,0.6)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(55,181,235,0.6)',
+                interactive: true,
+            }
+                    break;
+                case 'RT 9 RW 2':
+                    return {
+                pane: 'pane_RTMangli_10',
+                opacity: 1,
+                color: 'rgba(35,35,35,0.6)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(212,196,117,0.6)',
+                interactive: true,
+            }
+                    break;
+            }
+        }
+        map.createPane('pane_RTMangli_10');
+        map.getPane('pane_RTMangli_10').style.zIndex = 410;
+        map.getPane('pane_RTMangli_10').style['mix-blend-mode'] = 'normal';
+        var layer_RTMangli_10 = new L.geoJson(json_RTMangli_10, {
+            attribution: '',
+            interactive: true,
+            dataVar: 'json_RTMangli_10',
+            layerName: 'layer_RTMangli_10',
+            pane: 'pane_RTMangli_10',
+            onEachFeature: pop_RTMangli_10,
+            style: style_RTMangli_10_0,
+        });
+        bounds_group.addLayer(layer_RTMangli_10);
+        map.addLayer(layer_RTMangli_10);
+        function pop_RWKalitorong_11(feature, layer) {
+            layer.on({
+                mouseout: function(e) {
+                    for (var i in e.target._eventParents) {
+                        if (typeof e.target._eventParents[i].resetStyle === 'function') {
+                            e.target._eventParents[i].resetStyle(e.target);
+                        }
+                    }
+                },
+                mouseover: highlightFeature,
+            });
+            var popupContent = '<table>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['id'] !== null ? autolinker.link(String(feature.properties['id']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['Nama'] !== null ? autolinker.link(String(feature.properties['Nama']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
+        }
+
+        function style_RWKalitorong_11_0(feature) {
+            switch(String(feature.properties['Nama'])) {
+                case 'RW 1':
+                    return {
+                pane: 'pane_RWKalitorong_11',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(206,193,73,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'RW 2':
+                    return {
+                pane: 'pane_RWKalitorong_11',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(57,213,197,1.0)',
+                interactive: true,
+            }
+                    break;
+            }
+        }
+        map.createPane('pane_RWKalitorong_11');
+        map.getPane('pane_RWKalitorong_11').style.zIndex = 411;
+        map.getPane('pane_RWKalitorong_11').style['mix-blend-mode'] = 'normal';
+        var layer_RWKalitorong_11 = new L.geoJson(json_RWKalitorong_11, {
+            attribution: '',
+            interactive: true,
+            dataVar: 'json_RWKalitorong_11',
+            layerName: 'layer_RWKalitorong_11',
+            pane: 'pane_RWKalitorong_11',
+            onEachFeature: pop_RWKalitorong_11,
+            style: style_RWKalitorong_11_0,
+        });
+        bounds_group.addLayer(layer_RWKalitorong_11);
+        map.addLayer(layer_RWKalitorong_11);
+        function pop_RTKalitorong_12(feature, layer) {
+            layer.on({
+                mouseout: function(e) {
+                    for (var i in e.target._eventParents) {
+                        if (typeof e.target._eventParents[i].resetStyle === 'function') {
+                            e.target._eventParents[i].resetStyle(e.target);
+                        }
+                    }
+                },
+                mouseover: highlightFeature,
+            });
+            var popupContent = '<table>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['id'] !== null ? autolinker.link(String(feature.properties['id']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['Nama'] !== null ? autolinker.link(String(feature.properties['Nama']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
+        }
+
+        function style_RTKalitorong_12_0(feature) {
+            switch(String(feature.properties['Nama'])) {
+                case 'RT 1 RW 1':
+                    return {
+                pane: 'pane_RTKalitorong_12',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(213,105,121,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'RT 4 RW 1':
+                    return {
+                pane: 'pane_RTKalitorong_12',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(219,215,131,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'RT 1 RW 2':
+                    return {
+                pane: 'pane_RTKalitorong_12',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(240,15,169,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'RT 2 RW 1':
+                    return {
+                pane: 'pane_RTKalitorong_12',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(63,238,71,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'RT 2 RW 2':
+                    return {
+                pane: 'pane_RTKalitorong_12',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(144,233,56,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'RT 3 RW 1':
+                    return {
+                pane: 'pane_RTKalitorong_12',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(130,212,225,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'RT 3 RW 2':
+                    return {
+                pane: 'pane_RTKalitorong_12',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(43,208,139,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'RT 4 RW 2':
+                    return {
+                pane: 'pane_RTKalitorong_12',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(74,39,201,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'RT 5 RW 1':
+                    return {
+                pane: 'pane_RTKalitorong_12',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(185,121,205,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'RT 6 RW 1':
+                    return {
+                pane: 'pane_RTKalitorong_12',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(106,141,215,1.0)',
+                interactive: true,
+            }
+                    break;
+            }
+        }
+        map.createPane('pane_RTKalitorong_12');
+        map.getPane('pane_RTKalitorong_12').style.zIndex = 412;
+        map.getPane('pane_RTKalitorong_12').style['mix-blend-mode'] = 'normal';
+        var layer_RTKalitorong_12 = new L.geoJson(json_RTKalitorong_12, {
+            attribution: '',
+            interactive: true,
+            dataVar: 'json_RTKalitorong_12',
+            layerName: 'layer_RTKalitorong_12',
+            pane: 'pane_RTKalitorong_12',
+            onEachFeature: pop_RTKalitorong_12,
+            style: style_RTKalitorong_12_0,
+        });
+        bounds_group.addLayer(layer_RTKalitorong_12);
+        map.addLayer(layer_RTKalitorong_12);
+        function pop_LineGang_13(feature, layer) {
+            layer.on({
+                mouseout: function(e) {
+                    for (var i in e.target._eventParents) {
+                        if (typeof e.target._eventParents[i].resetStyle === 'function') {
+                            e.target._eventParents[i].resetStyle(e.target);
+                        }
+                    }
+                },
+                mouseover: highlightFeature,
+            });
+            var popupContent = '<table>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['id'] !== null ? autolinker.link(String(feature.properties['id']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['Nama'] !== null ? autolinker.link(String(feature.properties['Nama']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
+        }
+
+        function style_LineGang_13_0() {
+            return {
+                pane: 'pane_LineGang_13',
+                opacity: 1,
+                color: 'rgba(197,195,192,1.0)',
+                dashArray: '',
+                lineCap: 'square',
+                lineJoin: 'bevel',
+                weight: 4.0,
+                fillOpacity: 0,
+                interactive: true,
+            }
+        }
+        map.createPane('pane_LineGang_13');
+        map.getPane('pane_LineGang_13').style.zIndex = 413;
+        map.getPane('pane_LineGang_13').style['mix-blend-mode'] = 'normal';
+        var layer_LineGang_13 = new L.geoJson(json_LineGang_13, {
+            attribution: '',
+            interactive: true,
+            dataVar: 'json_LineGang_13',
+            layerName: 'layer_LineGang_13',
+            pane: 'pane_LineGang_13',
+            onEachFeature: pop_LineGang_13,
+            style: style_LineGang_13_0,
+        });
+        bounds_group.addLayer(layer_LineGang_13);
+        map.addLayer(layer_LineGang_13);
+        function pop_LineDesa_14(feature, layer) {
+            layer.on({
+                mouseout: function(e) {
+                    for (var i in e.target._eventParents) {
+                        if (typeof e.target._eventParents[i].resetStyle === 'function') {
+                            e.target._eventParents[i].resetStyle(e.target);
+                        }
+                    }
+                },
+                mouseover: highlightFeature,
+            });
+            var popupContent = '<table>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['id'] !== null ? autolinker.link(String(feature.properties['id']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['Nama'] !== null ? autolinker.link(String(feature.properties['Nama']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
+        }
+
+        function style_LineDesa_14_0() {
+            return {
+                pane: 'pane_LineDesa_14',
+                opacity: 1,
+                color: 'rgba(161,154,148,1.0)',
+                dashArray: '',
+                lineCap: 'square',
+                lineJoin: 'bevel',
+                weight: 8.0,
+                fillOpacity: 0,
+                interactive: true,
+            }
+        }
+        map.createPane('pane_LineDesa_14');
+        map.getPane('pane_LineDesa_14').style.zIndex = 414;
+        map.getPane('pane_LineDesa_14').style['mix-blend-mode'] = 'normal';
+        var layer_LineDesa_14 = new L.geoJson(json_LineDesa_14, {
+            attribution: '',
+            interactive: true,
+            dataVar: 'json_LineDesa_14',
+            layerName: 'layer_LineDesa_14',
+            pane: 'pane_LineDesa_14',
+            onEachFeature: pop_LineDesa_14,
+            style: style_LineDesa_14_0,
+        });
+        bounds_group.addLayer(layer_LineDesa_14);
+        map.addLayer(layer_LineDesa_14);
+        function pop_LineKecamatan_15(feature, layer) {
+            layer.on({
+                mouseout: function(e) {
+                    for (var i in e.target._eventParents) {
+                        if (typeof e.target._eventParents[i].resetStyle === 'function') {
+                            e.target._eventParents[i].resetStyle(e.target);
+                        }
+                    }
+                },
+                mouseover: highlightFeature,
+            });
+            var popupContent = '<table>\
+                    <tr>\
+                        <td class="visible-with-data" id="id" colspan="2"><strong>id</strong><br />' + (feature.properties['id'] !== null ? autolinker.link(String(feature.properties['id']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['Nama'] !== null ? autolinker.link(String(feature.properties['Nama']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
+        }
+
+        function style_LineKecamatan_15_0() {
+            return {
+                pane: 'pane_LineKecamatan_15',
+                opacity: 1,
+                color: 'rgba(97,92,91,1.0)',
+                dashArray: '',
+                lineCap: 'square',
+                lineJoin: 'bevel',
+                weight: 11.0,
+                fillOpacity: 0,
+                interactive: true,
+            }
+        }
+        map.createPane('pane_LineKecamatan_15');
+        map.getPane('pane_LineKecamatan_15').style.zIndex = 415;
+        map.getPane('pane_LineKecamatan_15').style['mix-blend-mode'] = 'normal';
+        var layer_LineKecamatan_15 = new L.geoJson(json_LineKecamatan_15, {
+            attribution: '',
+            interactive: true,
+            dataVar: 'json_LineKecamatan_15',
+            layerName: 'layer_LineKecamatan_15',
+            pane: 'pane_LineKecamatan_15',
+            onEachFeature: pop_LineKecamatan_15,
+            style: style_LineKecamatan_15_0,
+        });
+        bounds_group.addLayer(layer_LineKecamatan_15);
+        map.addLayer(layer_LineKecamatan_15);
+        function pop_Sungai_16(feature, layer) {
+            layer.on({
+                mouseout: function(e) {
+                    for (var i in e.target._eventParents) {
+                        if (typeof e.target._eventParents[i].resetStyle === 'function') {
+                            e.target._eventParents[i].resetStyle(e.target);
+                        }
+                    }
+                },
+                mouseover: highlightFeature,
+            });
+            var popupContent = '<table>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['id'] !== null ? autolinker.link(String(feature.properties['id']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['Nama'] !== null ? autolinker.link(String(feature.properties['Nama']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
+        }
+
+        function style_Sungai_16_0() {
+            return {
+                pane: 'pane_Sungai_16',
+                opacity: 1,
+                color: 'rgba(18,144,235,1.0)',
+                dashArray: '',
+                lineCap: 'square',
+                lineJoin: 'bevel',
+                weight: 4.0,
+                fillOpacity: 0,
+                interactive: true,
+            }
+        }
+        map.createPane('pane_Sungai_16');
+        map.getPane('pane_Sungai_16').style.zIndex = 416;
+        map.getPane('pane_Sungai_16').style['mix-blend-mode'] = 'normal';
+        var layer_Sungai_16 = new L.geoJson(json_Sungai_16, {
+            attribution: '',
+            interactive: true,
+            dataVar: 'json_Sungai_16',
+            layerName: 'layer_Sungai_16',
+            pane: 'pane_Sungai_16',
+            onEachFeature: pop_Sungai_16,
+            style: style_Sungai_16_0,
+        });
+        bounds_group.addLayer(layer_Sungai_16);
+        map.addLayer(layer_Sungai_16);
+        function pop_Point_17(feature, layer) {
+            layer.on({
+                mouseout: function(e) {
+                    for (var i in e.target._eventParents) {
+                        if (typeof e.target._eventParents[i].resetStyle === 'function') {
+                            e.target._eventParents[i].resetStyle(e.target);
+                        }
+                    }
+                },
+                mouseover: highlightFeature,
+            });
+            var popupContent = '<table>\
+                    <tr>\
+                        <td class="visible-with-data" id="id" colspan="2"><strong>id</strong><br />' + (feature.properties['id'] !== null ? autolinker.link(String(feature.properties['id']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2"><strong>lokasi</strong><br />' + (feature.properties['lokasi'] !== null ? autolinker.link(String(feature.properties['lokasi']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
+        }
+
+        function style_Point_17_0(feature) {
+            switch(String(feature.properties['nama'])) {
+                case 'AHE':
+                    return {
+                pane: 'pane_Point_17',
+                radius: 4.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,0.8)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(12,210,98,0.8)',
+                interactive: true,
+            }
+                    break;
+                case 'Bella Loundry':
+                    return {
+                pane: 'pane_Point_17',
+                radius: 4.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,0.8)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(53,202,202,0.8)',
+                interactive: true,
+            }
+                    break;
+                case 'Bengkel Aira':
+                    return {
+                pane: 'pane_Point_17',
+                radius: 4.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,0.8)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(85,196,240,0.8)',
+                interactive: true,
+            }
+                    break;
+                case 'Bengkel Alfian':
+                    return {
+                pane: 'pane_Point_17',
+                radius: 4.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,0.8)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(225,71,119,0.8)',
+                interactive: true,
+            }
+                    break;
+                case 'Bengkel Ozan':
+                    return {
+                pane: 'pane_Point_17',
+                radius: 4.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,0.8)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(129,88,206,0.8)',
+                interactive: true,
+            }
+                    break;
+                case 'BRI Link Aziz':
+                    return {
+                pane: 'pane_Point_17',
+                radius: 4.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,0.8)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(68,223,21,0.8)',
+                interactive: true,
+            }
+                    break;
+                case 'Konter dan BRI Link Hakim':
+                    return {
+                pane: 'pane_Point_17',
+                radius: 4.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,0.8)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(179,225,131,0.8)',
+                interactive: true,
+            }
+                    break;
+                case 'Konter dan BRI Link Moza':
+                    return {
+                pane: 'pane_Point_17',
+                radius: 4.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,0.8)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(103,238,134,0.8)',
+                interactive: true,
+            }
+                    break;
+                case 'Lapak Mie Jebew':
+                    return {
+                pane: 'pane_Point_17',
+                radius: 4.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,0.8)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(224,216,122,0.8)',
+                interactive: true,
+            }
+                    break;
+                case 'Lapangan Bojongbarang':
+                    return {
+                pane: 'pane_Point_17',
+                radius: 4.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,0.8)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(79,157,226,0.8)',
+                interactive: true,
+            }
+                    break;
+                case 'MA Al-Mizan Kalimas':
+                    return {
+                pane: 'pane_Point_17',
+                radius: 4.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,0.8)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(216,132,128,0.8)',
+                interactive: true,
+            }
+                    break;
+                case 'Makam Dawa':
+                    return {
+                pane: 'pane_Point_17',
+                radius: 4.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,0.8)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(219,35,182,0.8)',
+                interactive: true,
+            }
+                    break;
+                case 'Makam Kalapacung':
+                    return {
+                pane: 'pane_Point_17',
+                radius: 4.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,0.8)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(200,35,184,0.8)',
+                interactive: true,
+            }
+                    break;
+                case 'Makam Kalijambe':
+                    return {
+                pane: 'pane_Point_17',
+                radius: 4.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,0.8)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(214,63,141,0.8)',
+                interactive: true,
+            }
+                    break;
+                case 'Masjid Al Mujahiidin Kalimas':
+                    return {
+                pane: 'pane_Point_17',
+                radius: 4.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,0.8)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(233,118,79,0.8)',
+                interactive: true,
+            }
+                    break;
+                case 'Masjid An-Nur':
+                    return {
+                pane: 'pane_Point_17',
+                radius: 4.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,0.8)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(186,80,210,0.8)',
+                interactive: true,
+            }
+                    break;
+                case 'Masjid At-tohirin Kalitorong':
+                    return {
+                pane: 'pane_Point_17',
+                radius: 4.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,0.8)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(92,214,98,0.8)',
+                interactive: true,
+            }
+                    break;
+                case 'Masjid Darussa\'adah':
+                    return {
+                pane: 'pane_Point_17',
+                radius: 4.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,0.8)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(155,43,220,0.8)',
+                interactive: true,
+            }
+                    break;
+                case 'Masjid Jami Al-aula':
+                    return {
+                pane: 'pane_Point_17',
+                radius: 4.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,0.8)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(69,101,218,0.8)',
+                interactive: true,
+            }
+                    break;
+                case 'MI AL HUDA MANGLI':
+                    return {
+                pane: 'pane_Point_17',
+                radius: 4.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,0.8)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(238,50,166,0.8)',
+                interactive: true,
+            }
+                    break;
+                case 'MI Miftahul HUda Kalitorong':
+                    return {
+                pane: 'pane_Point_17',
+                radius: 4.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,0.8)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(240,203,144,0.8)',
+                interactive: true,
+            }
+                    break;
+                case 'MI Miftahul Ulum Kalimas':
+                    return {
+                pane: 'pane_Point_17',
+                radius: 4.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,0.8)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(234,212,114,0.8)',
+                interactive: true,
+            }
+                    break;
+                case 'Mie Biting Hot':
+                    return {
+                pane: 'pane_Point_17',
+                radius: 4.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,0.8)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(227,45,51,0.8)',
+                interactive: true,
+            }
+                    break;
+                case 'MTS Salafiyah Kalimas':
+                    return {
+                pane: 'pane_Point_17',
+                radius: 4.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,0.8)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(206,125,159,0.8)',
+                interactive: true,
+            }
+                    break;
+                case 'Musola Al-Ikhlas':
+                    return {
+                pane: 'pane_Point_17',
+                radius: 4.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,0.8)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(97,132,207,0.8)',
+                interactive: true,
+            }
+                    break;
+                case 'Musola Assalam':
+                    return {
+                pane: 'pane_Point_17',
+                radius: 4.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,0.8)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(204,29,151,0.8)',
+                interactive: true,
+            }
+                    break;
+                case 'Musola Baitul Husen':
+                    return {
+                pane: 'pane_Point_17',
+                radius: 4.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,0.8)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(234,181,48,0.8)',
+                interactive: true,
+            }
+                    break;
+                case 'Musola Baitul Karim':
+                    return {
+                pane: 'pane_Point_17',
+                radius: 4.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,0.8)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(83,44,201,0.8)',
+                interactive: true,
+            }
+                    break;
+                case 'Musola Baitul Manan':
+                    return {
+                pane: 'pane_Point_17',
+                radius: 4.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,0.8)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(137,29,231,0.8)',
+                interactive: true,
+            }
+                    break;
+                case 'Musola Baitul Muslimin':
+                    return {
+                pane: 'pane_Point_17',
+                radius: 4.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,0.8)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(226,160,84,0.8)',
+                interactive: true,
+            }
+                    break;
+                case 'Musola Baitul Mustofa':
+                    return {
+                pane: 'pane_Point_17',
+                radius: 4.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,0.8)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(113,164,231,0.8)',
+                interactive: true,
+            }
+                    break;
+                case 'Musola Baiturohim':
+                    return {
+                pane: 'pane_Point_17',
+                radius: 4.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,0.8)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(55,45,203,0.8)',
+                interactive: true,
+            }
+                    break;
+                case 'Musola Baiturrohman 1':
+                    return {
+                pane: 'pane_Point_17',
+                radius: 4.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,0.8)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(94,223,114,0.8)',
+                interactive: true,
+            }
+                    break;
+                case 'Musola Baiturrohman 2':
+                    return {
+                pane: 'pane_Point_17',
+                radius: 4.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,0.8)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(52,188,219,0.8)',
+                interactive: true,
+            }
+                    break;
+                case 'Musola Darul Falah':
+                    return {
+                pane: 'pane_Point_17',
+                radius: 4.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,0.8)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(86,91,214,0.8)',
+                interactive: true,
+            }
+                    break;
+                case 'Pasar Jenar Kalimas':
+                    return {
+                pane: 'pane_Point_17',
+                radius: 4.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,0.8)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(238,103,236,0.8)',
+                interactive: true,
+            }
+                    break;
+                case 'PAUD Dahlia':
+                    return {
+                pane: 'pane_Point_17',
+                radius: 4.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,0.8)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(112,29,221,0.8)',
+                interactive: true,
+            }
+                    break;
+                case 'Ponpes dan TPQ Muta\'alimin':
+                    return {
+                pane: 'pane_Point_17',
+                radius: 4.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,0.8)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(173,201,63,0.8)',
+                interactive: true,
+            }
+                    break;
+                case 'Ponpes Dzikrul Ghofilin':
+                    return {
+                pane: 'pane_Point_17',
+                radius: 4.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,0.8)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(223,73,93,0.8)',
+                interactive: true,
+            }
+                    break;
+                case 'RPQ Fadlul Qur\'an':
+                    return {
+                pane: 'pane_Point_17',
+                radius: 4.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,0.8)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(216,45,231,0.8)',
+                interactive: true,
+            }
+                    break;
+                case 'RR':
+                    return {
+                pane: 'pane_Point_17',
+                radius: 4.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,0.8)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(186,237,103,0.8)',
+                interactive: true,
+            }
+                    break;
+                case 'Rumah Pak Kades':
+                    return {
+                pane: 'pane_Point_17',
+                radius: 4.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,0.8)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(224,66,39,0.8)',
+                interactive: true,
+            }
+                    break;
+                case 'Rumah Ristia':
+                    return {
+                pane: 'pane_Point_17',
+                radius: 4.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,0.8)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(119,102,214,0.8)',
+                interactive: true,
+            }
+                    break;
+                case 'SD Negeri 1 Kalimas':
+                    return {
+                pane: 'pane_Point_17',
+                radius: 4.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,0.8)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(52,73,212,0.8)',
+                interactive: true,
+            }
+                    break;
+                case 'SD Negeri 1 Kalitorong':
+                    return {
+                pane: 'pane_Point_17',
+                radius: 4.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,0.8)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(225,225,79,0.8)',
+                interactive: true,
+            }
+                    break;
+                case 'SD Negeri 2 Kalimas':
+                    return {
+                pane: 'pane_Point_17',
+                radius: 4.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,0.8)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(123,220,202,0.8)',
+                interactive: true,
+            }
+                    break;
+                case 'SD Negeri 2 Kalitorong':
+                    return {
+                pane: 'pane_Point_17',
+                radius: 4.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,0.8)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(127,225,197,0.8)',
+                interactive: true,
+            }
+                    break;
+                case 'SD Negeri 3 Kalitorong':
+                    return {
+                pane: 'pane_Point_17',
+                radius: 4.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,0.8)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(208,43,82,0.8)',
+                interactive: true,
+            }
+                    break;
+                case 'SDN 1 MANGLI':
+                    return {
+                pane: 'pane_Point_17',
+                radius: 4.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,0.8)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(231,153,93,0.8)',
+                interactive: true,
+            }
+                    break;
+                case 'SDN 2 MANGLI':
+                    return {
+                pane: 'pane_Point_17',
+                radius: 4.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,0.8)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(202,220,36,0.8)',
+                interactive: true,
+            }
+                    break;
+                case 'SMP Negeri 2 Randudongkal':
+                    return {
+                pane: 'pane_Point_17',
+                radius: 4.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,0.8)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(67,193,207,0.8)',
+                interactive: true,
+            }
+                    break;
+                case 'TK Pertiwi Mangli':
+                    return {
+                pane: 'pane_Point_17',
+                radius: 4.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,0.8)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(128,223,80,0.8)',
+                interactive: true,
+            }
+                    break;
+                case 'Toko Beras':
+                    return {
+                pane: 'pane_Point_17',
+                radius: 4.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,0.8)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(36,217,26,0.8)',
+                interactive: true,
+            }
+                    break;
+                case 'Toko Buah':
+                    return {
+                pane: 'pane_Point_17',
+                radius: 4.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,0.8)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(124,182,219,0.8)',
+                interactive: true,
+            }
+                    break;
+                case 'Toko Imah Aksesoris':
+                    return {
+                pane: 'pane_Point_17',
+                radius: 4.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,0.8)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(170,49,214,0.8)',
+                interactive: true,
+            }
+                    break;
+                case 'Toko Pertanian':
+                    return {
+                pane: 'pane_Point_17',
+                radius: 4.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,0.8)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(34,202,121,0.8)',
+                interactive: true,
+            }
+                    break;
+                case 'Toko Sembako Ais':
+                    return {
+                pane: 'pane_Point_17',
+                radius: 4.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,0.8)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(81,234,58,0.8)',
+                interactive: true,
+            }
+                    break;
+                case 'Toko Sembako Berlin':
+                    return {
+                pane: 'pane_Point_17',
+                radius: 4.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,0.8)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(53,220,109,0.8)',
+                interactive: true,
+            }
+                    break;
+                case 'Toko Sembako Salsa':
+                    return {
+                pane: 'pane_Point_17',
+                radius: 4.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,0.8)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(134,221,188,0.8)',
+                interactive: true,
+            }
+                    break;
+                case 'TPQ Al-Hikmah':
+                    return {
+                pane: 'pane_Point_17',
+                radius: 4.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,0.8)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(153,208,12,0.8)',
+                interactive: true,
+            }
+                    break;
+                case 'TPQ Az-zahra':
+                    return {
+                pane: 'pane_Point_17',
+                radius: 4.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,0.8)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(223,118,66,0.8)',
+                interactive: true,
+            }
+                    break;
+                case 'WM Shop Fashion':
+                    return {
+                pane: 'pane_Point_17',
+                radius: 4.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,0.8)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(59,209,194,0.8)',
+                interactive: true,
+            }
+                    break;
+            }
+        }
+        map.createPane('pane_Point_17');
+        map.getPane('pane_Point_17').style.zIndex = 417;
+        map.getPane('pane_Point_17').style['mix-blend-mode'] = 'normal';
+        var layer_Point_17 = new L.geoJson(json_Point_17, {
+            attribution: '',
+            interactive: true,
+            dataVar: 'json_Point_17',
+            layerName: 'layer_Point_17',
+            pane: 'pane_Point_17',
+            onEachFeature: pop_Point_17,
+            pointToLayer: function (feature, latlng) {
+                var context = {
+                    feature: feature,
+                    variables: {}
+                };
+                return L.circleMarker(latlng, style_Point_17_0(feature));
+            },
+        });
+        bounds_group.addLayer(layer_Point_17);
+        map.addLayer(layer_Point_17);
+        function pop_PointBalaidesa_18(feature, layer) {
+            layer.on({
+                mouseout: function(e) {
+                    for (var i in e.target._eventParents) {
+                        if (typeof e.target._eventParents[i].resetStyle === 'function') {
+                            e.target._eventParents[i].resetStyle(e.target);
+                        }
+                    }
+                },
+                mouseover: highlightFeature,
+            });
+            var popupContent = '<table>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['id'] !== null ? autolinker.link(String(feature.properties['id']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['Nama'] !== null ? autolinker.link(String(feature.properties['Nama']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
+        }
+
+        function style_PointBalaidesa_18_0() {
+            return {
+                pane: 'pane_PointBalaidesa_18',
+        rotationAngle: 0.0,
+        rotationOrigin: 'center center',
+        icon: L.icon({
+            iconUrl: 'markers/PointBalaidesa_18.svg',
+            iconSize: [34.959999999999994, 34.959999999999994]
+        }),
+                interactive: true,
+            }
+        }
+        map.createPane('pane_PointBalaidesa_18');
+        map.getPane('pane_PointBalaidesa_18').style.zIndex = 418;
+        map.getPane('pane_PointBalaidesa_18').style['mix-blend-mode'] = 'normal';
+        var layer_PointBalaidesa_18 = new L.geoJson(json_PointBalaidesa_18, {
+            attribution: '',
+            interactive: true,
+            dataVar: 'json_PointBalaidesa_18',
+            layerName: 'layer_PointBalaidesa_18',
+            pane: 'pane_PointBalaidesa_18',
+            onEachFeature: pop_PointBalaidesa_18,
+            pointToLayer: function (feature, latlng) {
+                var context = {
+                    feature: feature,
+                    variables: {}
+                };
+                return L.marker(latlng, style_PointBalaidesa_18_0(feature));
+            },
+        });
+        bounds_group.addLayer(layer_PointBalaidesa_18);
+        map.addLayer(layer_PointBalaidesa_18);
+        function pop_PointPuskesmas_19(feature, layer) {
+            layer.on({
+                mouseout: function(e) {
+                    for (var i in e.target._eventParents) {
+                        if (typeof e.target._eventParents[i].resetStyle === 'function') {
+                            e.target._eventParents[i].resetStyle(e.target);
+                        }
+                    }
+                },
+                mouseover: highlightFeature,
+            });
+            var popupContent = '<table>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['id'] !== null ? autolinker.link(String(feature.properties['id']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['Nama'] !== null ? autolinker.link(String(feature.properties['Nama']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
+        }
+
+        function style_PointPuskesmas_19_0() {
+            return {
+                pane: 'pane_PointPuskesmas_19',
+        rotationAngle: 0.0,
+        rotationOrigin: 'center center',
+        icon: L.icon({
+            iconUrl: 'markers/PointPuskesmas_19.svg',
+            iconSize: [34.959999999999994, 34.959999999999994]
+        }),
+                interactive: true,
+            }
+        }
+        map.createPane('pane_PointPuskesmas_19');
+        map.getPane('pane_PointPuskesmas_19').style.zIndex = 419;
+        map.getPane('pane_PointPuskesmas_19').style['mix-blend-mode'] = 'normal';
+        var layer_PointPuskesmas_19 = new L.geoJson(json_PointPuskesmas_19, {
+            attribution: '',
+            interactive: true,
+            dataVar: 'json_PointPuskesmas_19',
+            layerName: 'layer_PointPuskesmas_19',
+            pane: 'pane_PointPuskesmas_19',
+            onEachFeature: pop_PointPuskesmas_19,
+            pointToLayer: function (feature, latlng) {
+                var context = {
+                    feature: feature,
+                    variables: {}
+                };
+                return L.marker(latlng, style_PointPuskesmas_19_0(feature));
+            },
+        });
+        bounds_group.addLayer(layer_PointPuskesmas_19);
+        map.addLayer(layer_PointPuskesmas_19);
+        map.on("zoomend", function(e) {
+            if (map.getZoom() <= 19 && map.getZoom() >= 14) {
+                map.addLayer(layer_PoligonSawah_2);
+            } else if (map.getZoom() > 19 || map.getZoom() < 14) {
+                map.removeLayer(layer_PoligonSawah_2);
+            }
+            if (map.getZoom() <= 19 && map.getZoom() >= 14) {
+                map.addLayer(layer_PoligonMakam_3);
+            } else if (map.getZoom() > 19 || map.getZoom() < 14) {
+                map.removeLayer(layer_PoligonMakam_3);
+            }
+            if (map.getZoom() <= 19 && map.getZoom() >= 16) {
+                map.addLayer(layer_PoligonBangunan_4);
+            } else if (map.getZoom() > 19 || map.getZoom() < 16) {
+                map.removeLayer(layer_PoligonBangunan_4);
+            }
+            if (map.getZoom() <= 19 && map.getZoom() >= 14) {
+                map.addLayer(layer_PoligonHutan_5);
+            } else if (map.getZoom() > 19 || map.getZoom() < 14) {
+                map.removeLayer(layer_PoligonHutan_5);
+            }
+            if (map.getZoom() <= 19 && map.getZoom() >= 14) {
+                map.addLayer(layer_PoligonLapangan_6);
+            } else if (map.getZoom() > 19 || map.getZoom() < 14) {
+                map.removeLayer(layer_PoligonLapangan_6);
+            }
+            if (map.getZoom() <= 19 && map.getZoom() >= 14) {
+                map.addLayer(layer_RWMangli_9);
+            } else if (map.getZoom() > 19 || map.getZoom() < 14) {
+                map.removeLayer(layer_RWMangli_9);
+            }
+            if (map.getZoom() <= 19 && map.getZoom() >= 16) {
+                map.addLayer(layer_RTMangli_10);
+            } else if (map.getZoom() > 19 || map.getZoom() < 16) {
+                map.removeLayer(layer_RTMangli_10);
+            }
+            if (map.getZoom() <= 19 && map.getZoom() >= 15) {
+                map.addLayer(layer_LineGang_13);
+            } else if (map.getZoom() > 19 || map.getZoom() < 15) {
+                map.removeLayer(layer_LineGang_13);
+            }
+            if (map.getZoom() <= 19 && map.getZoom() >= 15) {
+                map.addLayer(layer_LineDesa_14);
+            } else if (map.getZoom() > 19 || map.getZoom() < 15) {
+                map.removeLayer(layer_LineDesa_14);
+            }
+            if (map.getZoom() <= 19 && map.getZoom() >= 15) {
+                map.addLayer(layer_LineKecamatan_15);
+            } else if (map.getZoom() > 19 || map.getZoom() < 15) {
+                map.removeLayer(layer_LineKecamatan_15);
+            }
+            if (map.getZoom() <= 19 && map.getZoom() >= 15) {
+                map.addLayer(layer_Sungai_16);
+            } else if (map.getZoom() > 19 || map.getZoom() < 15) {
+                map.removeLayer(layer_Sungai_16);
+            }
+            if (map.getZoom() <= 19 && map.getZoom() >= 17) {
+                map.addLayer(layer_Point_17);
+            } else if (map.getZoom() > 19 || map.getZoom() < 17) {
+                map.removeLayer(layer_Point_17);
+            }
+            if (map.getZoom() <= 19 && map.getZoom() >= 13) {
+                map.addLayer(layer_PointBalaidesa_18);
+            } else if (map.getZoom() > 19 || map.getZoom() < 13) {
+                map.removeLayer(layer_PointBalaidesa_18);
+            }
+        });
+            if (map.getZoom() <= 19 && map.getZoom() >= 14) {
+                map.addLayer(layer_PoligonSawah_2);
+            } else if (map.getZoom() > 19 || map.getZoom() < 14) {
+                map.removeLayer(layer_PoligonSawah_2);
+            }
+            if (map.getZoom() <= 19 && map.getZoom() >= 14) {
+                map.addLayer(layer_PoligonMakam_3);
+            } else if (map.getZoom() > 19 || map.getZoom() < 14) {
+                map.removeLayer(layer_PoligonMakam_3);
+            }
+            if (map.getZoom() <= 19 && map.getZoom() >= 16) {
+                map.addLayer(layer_PoligonBangunan_4);
+            } else if (map.getZoom() > 19 || map.getZoom() < 16) {
+                map.removeLayer(layer_PoligonBangunan_4);
+            }
+            if (map.getZoom() <= 19 && map.getZoom() >= 14) {
+                map.addLayer(layer_PoligonHutan_5);
+            } else if (map.getZoom() > 19 || map.getZoom() < 14) {
+                map.removeLayer(layer_PoligonHutan_5);
+            }
+            if (map.getZoom() <= 19 && map.getZoom() >= 14) {
+                map.addLayer(layer_PoligonLapangan_6);
+            } else if (map.getZoom() > 19 || map.getZoom() < 14) {
+                map.removeLayer(layer_PoligonLapangan_6);
+            }
+            if (map.getZoom() <= 19 && map.getZoom() >= 14) {
+                map.addLayer(layer_RWMangli_9);
+            } else if (map.getZoom() > 19 || map.getZoom() < 14) {
+                map.removeLayer(layer_RWMangli_9);
+            }
+            if (map.getZoom() <= 19 && map.getZoom() >= 16) {
+                map.addLayer(layer_RTMangli_10);
+            } else if (map.getZoom() > 19 || map.getZoom() < 16) {
+                map.removeLayer(layer_RTMangli_10);
+            }
+            if (map.getZoom() <= 19 && map.getZoom() >= 15) {
+                map.addLayer(layer_LineGang_13);
+            } else if (map.getZoom() > 19 || map.getZoom() < 15) {
+                map.removeLayer(layer_LineGang_13);
+            }
+            if (map.getZoom() <= 19 && map.getZoom() >= 15) {
+                map.addLayer(layer_LineDesa_14);
+            } else if (map.getZoom() > 19 || map.getZoom() < 15) {
+                map.removeLayer(layer_LineDesa_14);
+            }
+            if (map.getZoom() <= 19 && map.getZoom() >= 15) {
+                map.addLayer(layer_LineKecamatan_15);
+            } else if (map.getZoom() > 19 || map.getZoom() < 15) {
+                map.removeLayer(layer_LineKecamatan_15);
+            }
+            if (map.getZoom() <= 19 && map.getZoom() >= 15) {
+                map.addLayer(layer_Sungai_16);
+            } else if (map.getZoom() > 19 || map.getZoom() < 15) {
+                map.removeLayer(layer_Sungai_16);
+            }
+            if (map.getZoom() <= 19 && map.getZoom() >= 17) {
+                map.addLayer(layer_Point_17);
+            } else if (map.getZoom() > 19 || map.getZoom() < 17) {
+                map.removeLayer(layer_Point_17);
+            }
+            if (map.getZoom() <= 19 && map.getZoom() >= 13) {
+                map.addLayer(layer_PointBalaidesa_18);
+            } else if (map.getZoom() > 19 || map.getZoom() < 13) {
+                map.removeLayer(layer_PointBalaidesa_18);
+            }
+        var overlaysTree = [
+        {label: '<b>Lokasi</b>',  selectAllCheckbox: true, children: [
+            {label: '<img src="legend/PointPuskesmas_19.png" /> Point Puskesmas', layer: layer_PointPuskesmas_19},
+            {label: '<img src="legend/PointBalaidesa_18.png" /> Point Balai desa', layer: layer_PointBalaidesa_18},
+            {label: 'Point<br /><table><tr><td style="text-align: center;"><img src="legend/Point_17_AHE0.png" /></td><td>AHE</td></tr><tr><td style="text-align: center;"><img src="legend/Point_17_BellaLoundry1.png" /></td><td>Bella Loundry</td></tr><tr><td style="text-align: center;"><img src="legend/Point_17_BengkelAira2.png" /></td><td>Bengkel Aira</td></tr><tr><td style="text-align: center;"><img src="legend/Point_17_BengkelAlfian3.png" /></td><td>Bengkel Alfian</td></tr><tr><td style="text-align: center;"><img src="legend/Point_17_BengkelOzan4.png" /></td><td>Bengkel Ozan</td></tr><tr><td style="text-align: center;"><img src="legend/Point_17_BRILinkAziz5.png" /></td><td>BRI Link Aziz</td></tr><tr><td style="text-align: center;"><img src="legend/Point_17_KonterdanBRILinkHakim6.png" /></td><td>Konter dan BRI Link Hakim</td></tr><tr><td style="text-align: center;"><img src="legend/Point_17_KonterdanBRILinkMoza7.png" /></td><td>Konter dan BRI Link Moza</td></tr><tr><td style="text-align: center;"><img src="legend/Point_17_LapakMieJebew8.png" /></td><td>Lapak Mie Jebew</td></tr><tr><td style="text-align: center;"><img src="legend/Point_17_LapanganBojongbarang9.png" /></td><td>Lapangan Bojongbarang</td></tr><tr><td style="text-align: center;"><img src="legend/Point_17_MAAlMizanKalimas10.png" /></td><td>MA Al-Mizan Kalimas</td></tr><tr><td style="text-align: center;"><img src="legend/Point_17_MakamDawa11.png" /></td><td>Makam Dawa</td></tr><tr><td style="text-align: center;"><img src="legend/Point_17_MakamKalapacung12.png" /></td><td>Makam Kalapacung</td></tr><tr><td style="text-align: center;"><img src="legend/Point_17_MakamKalijambe13.png" /></td><td>Makam Kalijambe</td></tr><tr><td style="text-align: center;"><img src="legend/Point_17_MasjidAlMujahiidinKalimas14.png" /></td><td>Masjid Al Mujahiidin Kalimas</td></tr><tr><td style="text-align: center;"><img src="legend/Point_17_MasjidAnNur15.png" /></td><td>Masjid An-Nur</td></tr><tr><td style="text-align: center;"><img src="legend/Point_17_MasjidAttohirinKalitorong16.png" /></td><td>Masjid At-tohirin Kalitorong</td></tr><tr><td style="text-align: center;"><img src="legend/Point_17_MasjidDarussaadah17.png" /></td><td>Masjid Darussa\'adah</td></tr><tr><td style="text-align: center;"><img src="legend/Point_17_MasjidJamiAlaula18.png" /></td><td>Masjid Jami Al-aula</td></tr><tr><td style="text-align: center;"><img src="legend/Point_17_MIALHUDAMANGLI19.png" /></td><td>MI AL HUDA MANGLI</td></tr><tr><td style="text-align: center;"><img src="legend/Point_17_MIMiftahulHUdaKalitorong20.png" /></td><td>MI Miftahul HUda Kalitorong</td></tr><tr><td style="text-align: center;"><img src="legend/Point_17_MIMiftahulUlumKalimas21.png" /></td><td>MI Miftahul Ulum Kalimas</td></tr><tr><td style="text-align: center;"><img src="legend/Point_17_MieBitingHot22.png" /></td><td>Mie Biting Hot</td></tr><tr><td style="text-align: center;"><img src="legend/Point_17_MTSSalafiyahKalimas23.png" /></td><td>MTS Salafiyah Kalimas</td></tr><tr><td style="text-align: center;"><img src="legend/Point_17_MusolaAlIkhlas24.png" /></td><td>Musola Al-Ikhlas</td></tr><tr><td style="text-align: center;"><img src="legend/Point_17_MusolaAssalam25.png" /></td><td>Musola Assalam</td></tr><tr><td style="text-align: center;"><img src="legend/Point_17_MusolaBaitulHusen26.png" /></td><td>Musola Baitul Husen</td></tr><tr><td style="text-align: center;"><img src="legend/Point_17_MusolaBaitulKarim27.png" /></td><td>Musola Baitul Karim</td></tr><tr><td style="text-align: center;"><img src="legend/Point_17_MusolaBaitulManan28.png" /></td><td>Musola Baitul Manan</td></tr><tr><td style="text-align: center;"><img src="legend/Point_17_MusolaBaitulMuslimin29.png" /></td><td>Musola Baitul Muslimin</td></tr><tr><td style="text-align: center;"><img src="legend/Point_17_MusolaBaitulMustofa30.png" /></td><td>Musola Baitul Mustofa</td></tr><tr><td style="text-align: center;"><img src="legend/Point_17_MusolaBaiturohim31.png" /></td><td>Musola Baiturohim</td></tr><tr><td style="text-align: center;"><img src="legend/Point_17_MusolaBaiturrohman132.png" /></td><td>Musola Baiturrohman 1</td></tr><tr><td style="text-align: center;"><img src="legend/Point_17_MusolaBaiturrohman233.png" /></td><td>Musola Baiturrohman 2</td></tr><tr><td style="text-align: center;"><img src="legend/Point_17_MusolaDarulFalah34.png" /></td><td>Musola Darul Falah</td></tr><tr><td style="text-align: center;"><img src="legend/Point_17_PasarJenarKalimas35.png" /></td><td>Pasar Jenar Kalimas</td></tr><tr><td style="text-align: center;"><img src="legend/Point_17_PAUDDahlia36.png" /></td><td>PAUD Dahlia</td></tr><tr><td style="text-align: center;"><img src="legend/Point_17_PonpesdanTPQMutaalimin37.png" /></td><td>Ponpes dan TPQ Muta\'alimin</td></tr><tr><td style="text-align: center;"><img src="legend/Point_17_PonpesDzikrulGhofilin38.png" /></td><td>Ponpes Dzikrul Ghofilin</td></tr><tr><td style="text-align: center;"><img src="legend/Point_17_RPQFadlulQuran39.png" /></td><td>RPQ Fadlul Qur\'an</td></tr><tr><td style="text-align: center;"><img src="legend/Point_17_RR40.png" /></td><td>RR</td></tr><tr><td style="text-align: center;"><img src="legend/Point_17_RumahPakKades41.png" /></td><td>Rumah Pak Kades</td></tr><tr><td style="text-align: center;"><img src="legend/Point_17_RumahRistia42.png" /></td><td>Rumah Ristia</td></tr><tr><td style="text-align: center;"><img src="legend/Point_17_SDNegeri1Kalimas43.png" /></td><td>SD Negeri 1 Kalimas</td></tr><tr><td style="text-align: center;"><img src="legend/Point_17_SDNegeri1Kalitorong44.png" /></td><td>SD Negeri 1 Kalitorong</td></tr><tr><td style="text-align: center;"><img src="legend/Point_17_SDNegeri2Kalimas45.png" /></td><td>SD Negeri 2 Kalimas</td></tr><tr><td style="text-align: center;"><img src="legend/Point_17_SDNegeri2Kalitorong46.png" /></td><td>SD Negeri 2 Kalitorong</td></tr><tr><td style="text-align: center;"><img src="legend/Point_17_SDNegeri3Kalitorong47.png" /></td><td>SD Negeri 3 Kalitorong</td></tr><tr><td style="text-align: center;"><img src="legend/Point_17_SDN1MANGLI48.png" /></td><td>SDN 1 MANGLI</td></tr><tr><td style="text-align: center;"><img src="legend/Point_17_SDN2MANGLI49.png" /></td><td>SDN 2 MANGLI</td></tr><tr><td style="text-align: center;"><img src="legend/Point_17_SMPNegeri2Randudongkal50.png" /></td><td>SMP Negeri 2 Randudongkal</td></tr><tr><td style="text-align: center;"><img src="legend/Point_17_TKPertiwiMangli51.png" /></td><td>TK Pertiwi Mangli</td></tr><tr><td style="text-align: center;"><img src="legend/Point_17_TokoBeras52.png" /></td><td>Toko Beras</td></tr><tr><td style="text-align: center;"><img src="legend/Point_17_TokoBuah53.png" /></td><td>Toko Buah</td></tr><tr><td style="text-align: center;"><img src="legend/Point_17_TokoImahAksesoris54.png" /></td><td>Toko Imah Aksesoris</td></tr><tr><td style="text-align: center;"><img src="legend/Point_17_TokoPertanian55.png" /></td><td>Toko Pertanian</td></tr><tr><td style="text-align: center;"><img src="legend/Point_17_TokoSembakoAis56.png" /></td><td>Toko Sembako Ais</td></tr><tr><td style="text-align: center;"><img src="legend/Point_17_TokoSembakoBerlin57.png" /></td><td>Toko Sembako Berlin</td></tr><tr><td style="text-align: center;"><img src="legend/Point_17_TokoSembakoSalsa58.png" /></td><td>Toko Sembako Salsa</td></tr><tr><td style="text-align: center;"><img src="legend/Point_17_TPQAlHikmah59.png" /></td><td>TPQ Al-Hikmah</td></tr><tr><td style="text-align: center;"><img src="legend/Point_17_TPQAzzahra60.png" /></td><td>TPQ Az-zahra</td></tr><tr><td style="text-align: center;"><img src="legend/Point_17_WMShopFashion61.png" /></td><td>WM Shop Fashion</td></tr></table>', layer: layer_Point_17},]},
+        {label: '<b>Perairan</b>',  selectAllCheckbox: true, children: [
+            {label: '<img src="legend/Sungai_16.png" /> Sungai', layer: layer_Sungai_16},]},
+        {label: '<b>Jalan</b>',  selectAllCheckbox: true, children: [
+            {label: '<img src="legend/LineKecamatan_15.png" /> Line Kecamatan', layer: layer_LineKecamatan_15},
+            {label: '<img src="legend/LineDesa_14.png" /> Line Desa', layer: layer_LineDesa_14},
+            {label: '<img src="legend/LineGang_13.png" /> Line Gang', layer: layer_LineGang_13},]},
+            {label: 'RT Kalitorong<br /><table><tr><td style="text-align: center;"><img src="legend/RTKalitorong_12_RT1RW10.png" /></td><td>RT 1 RW 1</td></tr><tr><td style="text-align: center;"><img src="legend/RTKalitorong_12_RT4RW11.png" /></td><td>RT 4 RW 1</td></tr><tr><td style="text-align: center;"><img src="legend/RTKalitorong_12_RT1RW22.png" /></td><td>RT 1 RW 2</td></tr><tr><td style="text-align: center;"><img src="legend/RTKalitorong_12_RT2RW13.png" /></td><td>RT 2 RW 1</td></tr><tr><td style="text-align: center;"><img src="legend/RTKalitorong_12_RT2RW24.png" /></td><td>RT 2 RW 2</td></tr><tr><td style="text-align: center;"><img src="legend/RTKalitorong_12_RT3RW15.png" /></td><td>RT 3 RW 1</td></tr><tr><td style="text-align: center;"><img src="legend/RTKalitorong_12_RT3RW26.png" /></td><td>RT 3 RW 2</td></tr><tr><td style="text-align: center;"><img src="legend/RTKalitorong_12_RT4RW27.png" /></td><td>RT 4 RW 2</td></tr><tr><td style="text-align: center;"><img src="legend/RTKalitorong_12_RT5RW18.png" /></td><td>RT 5 RW 1</td></tr><tr><td style="text-align: center;"><img src="legend/RTKalitorong_12_RT6RW19.png" /></td><td>RT 6 RW 1</td></tr></table>', layer: layer_RTKalitorong_12},
+            {label: 'RW Kalitorong<br /><table><tr><td style="text-align: center;"><img src="legend/RWKalitorong_11_RW10.png" /></td><td>RW 1</td></tr><tr><td style="text-align: center;"><img src="legend/RWKalitorong_11_RW21.png" /></td><td>RW 2</td></tr></table>', layer: layer_RWKalitorong_11},
+            {label: 'RT Mangli<br /><table><tr><td style="text-align: center;"><img src="legend/RTMangli_10_RT1RW10.png" /></td><td>RT 1 RW 1</td></tr><tr><td style="text-align: center;"><img src="legend/RTMangli_10_RT1RW21.png" /></td><td>RT 1 RW 2</td></tr><tr><td style="text-align: center;"><img src="legend/RTMangli_10_RT1RW32.png" /></td><td>RT 1 RW 3</td></tr><tr><td style="text-align: center;"><img src="legend/RTMangli_10_RT2RW13.png" /></td><td>RT 2 RW 1</td></tr><tr><td style="text-align: center;"><img src="legend/RTMangli_10_RT2RW24.png" /></td><td>RT 2 RW 2</td></tr><tr><td style="text-align: center;"><img src="legend/RTMangli_10_RT2RW35.png" /></td><td>RT 2 RW 3</td></tr><tr><td style="text-align: center;"><img src="legend/RTMangli_10_RT3RW16.png" /></td><td>RT 3 RW 1</td></tr><tr><td style="text-align: center;"><img src="legend/RTMangli_10_RT3RW27.png" /></td><td>RT 3 RW 2</td></tr><tr><td style="text-align: center;"><img src="legend/RTMangli_10_RT3RW38.png" /></td><td>RT 3 RW 3</td></tr><tr><td style="text-align: center;"><img src="legend/RTMangli_10_RT4RW19.png" /></td><td>RT 4 RW 1</td></tr><tr><td style="text-align: center;"><img src="legend/RTMangli_10_RT4RW210.png" /></td><td>RT 4 RW 2</td></tr><tr><td style="text-align: center;"><img src="legend/RTMangli_10_RT4RW311.png" /></td><td>RT 4 RW 3</td></tr><tr><td style="text-align: center;"><img src="legend/RTMangli_10_RT5RW112.png" /></td><td>RT 5 RW 1</td></tr><tr><td style="text-align: center;"><img src="legend/RTMangli_10_RT5RW213.png" /></td><td>RT 5 RW 2</td></tr><tr><td style="text-align: center;"><img src="legend/RTMangli_10_RT6RW114.png" /></td><td>RT 6 RW 1</td></tr><tr><td style="text-align: center;"><img src="legend/RTMangli_10_RT6RW215.png" /></td><td>RT 6 RW 2</td></tr><tr><td style="text-align: center;"><img src="legend/RTMangli_10_RT7RW116.png" /></td><td>RT 7 RW 1</td></tr><tr><td style="text-align: center;"><img src="legend/RTMangli_10_RT7RW217.png" /></td><td>RT 7 RW 2</td></tr><tr><td style="text-align: center;"><img src="legend/RTMangli_10_RT8RW118.png" /></td><td>RT 8 RW 1</td></tr><tr><td style="text-align: center;"><img src="legend/RTMangli_10_RT8RW219.png" /></td><td>RT 8 RW 2</td></tr><tr><td style="text-align: center;"><img src="legend/RTMangli_10_RT9RW220.png" /></td><td>RT 9 RW 2</td></tr></table>', layer: layer_RTMangli_10},
+            {label: 'RW Mangli<br /><table><tr><td style="text-align: center;"><img src="legend/RWMangli_9_RW10.png" /></td><td>RW 1</td></tr><tr><td style="text-align: center;"><img src="legend/RWMangli_9_RW21.png" /></td><td>RW 2</td></tr></table>', layer: layer_RWMangli_9},
+            {label: 'RT Kalimas<br /><table><tr><td style="text-align: center;"><img src="legend/RTKalimas_8_RT1RW10.png" /></td><td>RT 1 RW 1</td></tr><tr><td style="text-align: center;"><img src="legend/RTKalimas_8_RT1RW21.png" /></td><td>RT 1 RW 2</td></tr><tr><td style="text-align: center;"><img src="legend/RTKalimas_8_RT1RW32.png" /></td><td>RT 1 RW 3</td></tr><tr><td style="text-align: center;"><img src="legend/RTKalimas_8_RT2RW13.png" /></td><td>RT 2 RW 1</td></tr><tr><td style="text-align: center;"><img src="legend/RTKalimas_8_RT2RW24.png" /></td><td>RT 2 RW 2</td></tr><tr><td style="text-align: center;"><img src="legend/RTKalimas_8_RT2RW35.png" /></td><td>RT 2 RW 3</td></tr><tr><td style="text-align: center;"><img src="legend/RTKalimas_8_RT3RW16.png" /></td><td>RT 3 RW 1</td></tr><tr><td style="text-align: center;"><img src="legend/RTKalimas_8_RT3RW27.png" /></td><td>RT 3 RW 2</td></tr><tr><td style="text-align: center;"><img src="legend/RTKalimas_8_RT3RW38.png" /></td><td>RT 3 RW 3</td></tr><tr><td style="text-align: center;"><img src="legend/RTKalimas_8_RT4RW19.png" /></td><td>RT 4 RW 1</td></tr><tr><td style="text-align: center;"><img src="legend/RTKalimas_8_RT4RW210.png" /></td><td>RT 4 RW 2</td></tr><tr><td style="text-align: center;"><img src="legend/RTKalimas_8_RT5RW111.png" /></td><td>RT 5 RW 1</td></tr><tr><td style="text-align: center;"><img src="legend/RTKalimas_8_RT5RW212.png" /></td><td>RT 5 RW 2</td></tr><tr><td style="text-align: center;"><img src="legend/RTKalimas_8_RT6RW113.png" /></td><td>RT 6 RW 1</td></tr><tr><td style="text-align: center;"><img src="legend/RTKalimas_8_RT6RW214.png" /></td><td>RT 6 RW 2</td></tr><tr><td style="text-align: center;"><img src="legend/RTKalimas_8_RT7RW115.png" /></td><td>RT 7 RW 1</td></tr><tr><td style="text-align: center;"><img src="legend/RTKalimas_8_RT7RW216.png" /></td><td>RT 7 RW 2</td></tr><tr><td style="text-align: center;"><img src="legend/RTKalimas_8_RT8RW117.png" /></td><td>RT 8 RW 1</td></tr><tr><td style="text-align: center;"><img src="legend/RTKalimas_8_RT8RW218.png" /></td><td>RT 8 RW 2</td></tr></table>', layer: layer_RTKalimas_8},
+            {label: 'RW Kalimas<br /><table><tr><td style="text-align: center;"><img src="legend/RWKalimas_7_RW10.png" /></td><td>RW 1</td></tr><tr><td style="text-align: center;"><img src="legend/RWKalimas_7_RW21.png" /></td><td>RW 2</td></tr><tr><td style="text-align: center;"><img src="legend/RWKalimas_7_RW32.png" /></td><td>RW 3</td></tr></table>', layer: layer_RWKalimas_7},
+            {label: '<img src="legend/PoligonLapangan_6.png" /> Poligon Lapangan', layer: layer_PoligonLapangan_6},
+            {label: '<img src="legend/PoligonHutan_5.png" /> Poligon Hutan', layer: layer_PoligonHutan_5},
+            {label: '<img src="legend/PoligonBangunan_4.png" /> Poligon Bangunan', layer: layer_PoligonBangunan_4},
+            {label: '<img src="legend/PoligonMakam_3.png" /> Poligon Makam', layer: layer_PoligonMakam_3},
+            {label: '<img src="legend/PoligonSawah_2.png" /> Poligon Sawah', layer: layer_PoligonSawah_2},
+            {label: 'Poligon Batas Desa<br /><table><tr><td style="text-align: center;"><img src="legend/PoligonBatasDesa_1_DesaKalimas0.png" /></td><td>Desa Kalimas</td></tr><tr><td style="text-align: center;"><img src="legend/PoligonBatasDesa_1_DesaKalitorong1.png" /></td><td>Desa Kalitorong</td></tr><tr><td style="text-align: center;"><img src="legend/PoligonBatasDesa_1_DesaLodaya2.png" /></td><td>Desa Lodaya</td></tr><tr><td style="text-align: center;"><img src="legend/PoligonBatasDesa_1_DesaMangli3.png" /></td><td>Desa Mangli</td></tr></table>', layer: layer_PoligonBatasDesa_1},
+            {label: "Google Satellite", layer: layer_GoogleSatellite_0},]
+        var lay = L.control.layers.tree(null, overlaysTree,{
+            //namedToggle: true,
+            //selectorBack: false,
+            //closedSymbol: '&#8862; &#x1f5c0;',
+            //openedSymbol: '&#8863; &#x1f5c1;',
+            //collapseAll: 'Collapse all',
+            //expandAll: 'Expand all',
+            collapsed: true,
+        });
+        lay.addTo(map);
+        setBounds();
+        var i = 0;
+        layer_PoligonBatasDesa_1.eachLayer(function(layer) {
+            var context = {
+                feature: layer.feature,
+                variables: {}
+            };
+            layer.bindTooltip((layer.feature.properties['Nama'] !== null?String('<div style="color: #ffffff; font-size: 10pt; font-family: \'Open Sans\', sans-serif;">' + layer.feature.properties['Nama']) + '</div>':''), {permanent: true, offset: [-0, -16], className: 'css_PoligonBatasDesa_1'});
+            labels.push(layer);
+            totalMarkers += 1;
+              layer.added = true;
+              addLabel(layer, i);
+              i++;
+        });
+        var i = 0;
+        layer_PoligonSawah_2.eachLayer(function(layer) {
+            var context = {
+                feature: layer.feature,
+                variables: {}
+            };
+            layer.bindTooltip((layer.feature.properties['Nama'] !== null?String('<div style="color: #323232; font-size: 10pt; font-weight: bold; font-family: \'Open Sans\', sans-serif;">' + layer.feature.properties['Nama']) + '</div>':''), {permanent: true, offset: [-0, -16], className: 'css_PoligonSawah_2'});
+            labels.push(layer);
+            totalMarkers += 1;
+              layer.added = true;
+              addLabel(layer, i);
+              i++;
+        });
+        var i = 0;
+        layer_PoligonHutan_5.eachLayer(function(layer) {
+            var context = {
+                feature: layer.feature,
+                variables: {}
+            };
+            layer.bindTooltip((layer.feature.properties['Nama'] !== null?String('<div style="color: #323232; font-size: 10pt; font-weight: bold; font-family: \'Open Sans\', sans-serif;">' + layer.feature.properties['Nama']) + '</div>':''), {permanent: true, offset: [-0, -16], className: 'css_PoligonHutan_5'});
+            labels.push(layer);
+            totalMarkers += 1;
+              layer.added = true;
+              addLabel(layer, i);
+              i++;
+        });
+        var i = 0;
+        layer_RWKalimas_7.eachLayer(function(layer) {
+            var context = {
+                feature: layer.feature,
+                variables: {}
+            };
+            layer.bindTooltip((layer.feature.properties['Nama'] !== null?String('<div style="color: #323232; font-size: 10pt; font-family: \'Open Sans\', sans-serif;">' + layer.feature.properties['Nama']) + '</div>':''), {permanent: true, offset: [-0, -16], className: 'css_RWKalimas_7'});
+            labels.push(layer);
+            totalMarkers += 1;
+              layer.added = true;
+              addLabel(layer, i);
+              i++;
+        });
+        var i = 0;
+        layer_RTKalimas_8.eachLayer(function(layer) {
+            var context = {
+                feature: layer.feature,
+                variables: {}
+            };
+            layer.bindTooltip((layer.feature.properties['Nama'] !== null?String('<div style="color: #323232; font-size: 10pt; font-family: \'Open Sans\', sans-serif;">' + layer.feature.properties['Nama']) + '</div>':''), {permanent: true, offset: [-0, -16], className: 'css_RTKalimas_8'});
+            labels.push(layer);
+            totalMarkers += 1;
+              layer.added = true;
+              addLabel(layer, i);
+              i++;
+        });
+        var i = 0;
+        layer_RWMangli_9.eachLayer(function(layer) {
+            var context = {
+                feature: layer.feature,
+                variables: {}
+            };
+            layer.bindTooltip((layer.feature.properties['Nama'] !== null?String('<div style="color: #ffffff; font-size: 10pt; font-weight: bold; font-family: \'Open Sans\', sans-serif;">' + layer.feature.properties['Nama']) + '</div>':''), {permanent: true, offset: [-0, -16], className: 'css_RWMangli_9'});
+            labels.push(layer);
+            totalMarkers += 1;
+              layer.added = true;
+              addLabel(layer, i);
+              i++;
+        });
+        var i = 0;
+        layer_RTMangli_10.eachLayer(function(layer) {
+            var context = {
+                feature: layer.feature,
+                variables: {}
+            };
+            layer.bindTooltip((layer.feature.properties['Nama'] !== null?String('<div style="color: #323232; font-size: 10pt; font-family: \'Open Sans\', sans-serif;">' + layer.feature.properties['Nama']) + '</div>':''), {permanent: true, offset: [-0, -16], className: 'css_RTMangli_10'});
+            labels.push(layer);
+            totalMarkers += 1;
+              layer.added = true;
+              addLabel(layer, i);
+              i++;
+        });
+        var i = 0;
+        layer_RWKalitorong_11.eachLayer(function(layer) {
+            var context = {
+                feature: layer.feature,
+                variables: {}
+            };
+            layer.bindTooltip((layer.feature.properties['Nama'] !== null?String('<div style="color: #323232; font-size: 10pt; font-family: \'Open Sans\', sans-serif;">' + layer.feature.properties['Nama']) + '</div>':''), {permanent: true, offset: [-0, -16], className: 'css_RWKalitorong_11'});
+            labels.push(layer);
+            totalMarkers += 1;
+              layer.added = true;
+              addLabel(layer, i);
+              i++;
+        });
+        var i = 0;
+        layer_RTKalitorong_12.eachLayer(function(layer) {
+            var context = {
+                feature: layer.feature,
+                variables: {}
+            };
+            layer.bindTooltip((layer.feature.properties['Nama'] !== null?String('<div style="color: #323232; font-size: 10pt; font-family: \'Open Sans\', sans-serif;">' + layer.feature.properties['Nama']) + '</div>':''), {permanent: true, offset: [-0, -16], className: 'css_RTKalitorong_12'});
+            labels.push(layer);
+            totalMarkers += 1;
+              layer.added = true;
+              addLabel(layer, i);
+              i++;
+        });
+        var i = 0;
+        layer_LineGang_13.eachLayer(function(layer) {
+            var context = {
+                feature: layer.feature,
+                variables: {}
+            };
+            layer.bindTooltip((layer.feature.properties['Nama'] !== null?String('<div style="color: #323232; font-size: 5pt; font-family: \'Open Sans\', sans-serif;">' + layer.feature.properties['Nama']) + '</div>':''), {permanent: true, offset: [-0, -16], className: 'css_LineGang_13'});
+            labels.push(layer);
+            totalMarkers += 1;
+              layer.added = true;
+              addLabel(layer, i);
+              i++;
+        });
+        var i = 0;
+        layer_LineDesa_14.eachLayer(function(layer) {
+            var context = {
+                feature: layer.feature,
+                variables: {}
+            };
+            layer.bindTooltip((layer.feature.properties['Nama'] !== null?String('<div style="color: #fbfbfb; font-size: 2pt; font-weight: bold; font-family: \'Open Sans\', sans-serif;">' + layer.feature.properties['Nama']) + '</div>':''), {permanent: true, offset: [-0, -16], className: 'css_LineDesa_14'});
+            labels.push(layer);
+            totalMarkers += 1;
+              layer.added = true;
+              addLabel(layer, i);
+              i++;
+        });
+        var i = 0;
+        layer_LineKecamatan_15.eachLayer(function(layer) {
+            var context = {
+                feature: layer.feature,
+                variables: {}
+            };
+            layer.bindTooltip((layer.feature.properties['Nama'] !== null?String('<div style="color: #fdf6f6; font-size: 3pt; font-weight: bold; font-family: \'Open Sans\', sans-serif;">' + layer.feature.properties['Nama']) + '</div>':''), {permanent: true, offset: [-0, -16], className: 'css_LineKecamatan_15'});
+            labels.push(layer);
+            totalMarkers += 1;
+              layer.added = true;
+              addLabel(layer, i);
+              i++;
+        });
+        var i = 0;
+        layer_Point_17.eachLayer(function(layer) {
+            var context = {
+                feature: layer.feature,
+                variables: {}
+            };
+            layer.bindTooltip((layer.feature.properties['nama'] !== null?String('<div style="color: #323232; font-size: 10pt; font-family: \'Segoe UI Emoji\', sans-serif;">' + layer.feature.properties['nama']) + '</div>':''), {permanent: true, offset: [-0, -16], className: 'css_Point_17'});
+            labels.push(layer);
+            totalMarkers += 1;
+              layer.added = true;
+              addLabel(layer, i);
+              i++;
+        });
+        var i = 0;
+        layer_PointBalaidesa_18.eachLayer(function(layer) {
+            var context = {
+                feature: layer.feature,
+                variables: {}
+            };
+            layer.bindTooltip((layer.feature.properties['Nama'] !== null?String('<div style="color: #323232; font-size: 10pt; font-family: \'Open Sans\', sans-serif;">' + layer.feature.properties['Nama']) + '</div>':''), {permanent: true, offset: [-0, -16], className: 'css_PointBalaidesa_18'});
+            labels.push(layer);
+            totalMarkers += 1;
+              layer.added = true;
+              addLabel(layer, i);
+              i++;
+        });
+        var i = 0;
+        layer_PointPuskesmas_19.eachLayer(function(layer) {
+            var context = {
+                feature: layer.feature,
+                variables: {}
+            };
+            layer.bindTooltip((layer.feature.properties['Nama'] !== null?String('<div style="color: #323232; font-size: 10pt; font-family: \'Open Sans\', sans-serif;">' + layer.feature.properties['Nama']) + '</div>':''), {permanent: true, offset: [-0, -16], className: 'css_PointPuskesmas_19'});
+            labels.push(layer);
+            totalMarkers += 1;
+              layer.added = true;
+              addLabel(layer, i);
+              i++;
+        });
+        map.addControl(new L.Control.Search({
+            layer: layer_Point_17,
+            initial: false,
+            hideMarkerOnCollapse: true,
+            propertyName: 'nama'}));
+        if (typeof url === 'undefined') {
+            document.getElementsByClassName('search-button')[0].className += ' fa fa-binoculars';
+        } else {
+            document.getElementsByClassName('search-button')[1].className += ' fa fa-binoculars';
+        }
+        resetLabels([layer_PoligonBatasDesa_1,layer_PoligonSawah_2,layer_PoligonHutan_5,layer_RWKalimas_7,layer_RTKalimas_8,layer_RWMangli_9,layer_RTMangli_10,layer_RWKalitorong_11,layer_RTKalitorong_12,layer_LineGang_13,layer_LineDesa_14,layer_LineKecamatan_15,layer_Point_17,layer_PointBalaidesa_18,layer_PointPuskesmas_19]);
+        map.on("zoomend", function(){
+            resetLabels([layer_PoligonBatasDesa_1,layer_PoligonSawah_2,layer_PoligonHutan_5,layer_RWKalimas_7,layer_RTKalimas_8,layer_RWMangli_9,layer_RTMangli_10,layer_RWKalitorong_11,layer_RTKalitorong_12,layer_LineGang_13,layer_LineDesa_14,layer_LineKecamatan_15,layer_Point_17,layer_PointBalaidesa_18,layer_PointPuskesmas_19]);
+        });
+        map.on("layeradd", function(){
+            resetLabels([layer_PoligonBatasDesa_1,layer_PoligonSawah_2,layer_PoligonHutan_5,layer_RWKalimas_7,layer_RTKalimas_8,layer_RWMangli_9,layer_RTMangli_10,layer_RWKalitorong_11,layer_RTKalitorong_12,layer_LineGang_13,layer_LineDesa_14,layer_LineKecamatan_15,layer_Point_17,layer_PointBalaidesa_18,layer_PointPuskesmas_19]);
+        });
+        map.on("layerremove", function(){
+            resetLabels([layer_PoligonBatasDesa_1,layer_PoligonSawah_2,layer_PoligonHutan_5,layer_RWKalimas_7,layer_RTKalimas_8,layer_RWMangli_9,layer_RTMangli_10,layer_RWKalitorong_11,layer_RTKalitorong_12,layer_LineGang_13,layer_LineDesa_14,layer_LineKecamatan_15,layer_Point_17,layer_PointBalaidesa_18,layer_PointPuskesmas_19]);
+        });
+        </script>        
+    </body>
+</html>
